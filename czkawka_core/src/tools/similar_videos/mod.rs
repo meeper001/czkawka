@@ -12,6 +12,7 @@ use std::time::Duration;
 use rusty_chromaprint::Configuration;
 use serde::{Deserialize, Serialize};
 use similario_core::VideoSignature;
+use similario_core::compare::SimilarityKind;
 
 use crate::common::model::FileEntry;
 use crate::common::tool_data::CommonToolData;
@@ -25,7 +26,7 @@ pub const ALLOWED_SKIP_FORWARD_AMOUNT: RangeInclusive<u32> = 0..=300;
 pub const DEFAULT_SKIP_FORWARD_AMOUNT: u32 = 15;
 
 pub const ALLOWED_VID_HASH_DURATION: RangeInclusive<u32> = 2..=60;
-pub const DEFAULT_VID_HASH_DURATION: u32 = 10;
+pub const DEFAULT_VID_HASH_DURATION: u32 = 6;
 
 pub const ALLOWED_WINDOW_COUNT: RangeInclusive<u32> = 1..=20;
 pub const DEFAULT_WINDOW_COUNT: u32 = 5;
@@ -37,6 +38,8 @@ pub const ALLOWED_MATCH_FRACTION: RangeInclusive<f64> = 0.0..=1.0;
 pub const DEFAULT_MIN_MATCHING_WINDOWS: f64 = 0.6;
 pub const DEFAULT_SUBCLIP_MIN_MATCH: f64 = 0.5;
 
+pub const DEFAULT_EXCLUDE_WEAK_MATCHES: bool = false;
+
 pub const DEFAULT_VIDEO_PERCENTAGE_FOR_THUMBNAIL: u8 = 10;
 pub const DEFAULT_THUMBNAIL_GRID_TILES_PER_SIDE: u8 = 2;
 
@@ -47,6 +50,26 @@ pub const ALLOWED_AUDIO_LENGTH_RATIO: RangeInclusive<f64> = 0.0..=1.0;
 pub const DEFAULT_AUDIO_LENGTH_RATIO: f64 = 0.1;
 pub const DEFAULT_AUDIO_MIN_DURATION_SECONDS: u32 = 10;
 pub const DEFAULT_AUDIO_MAXIMUM_DIFFERENCE: f64 = 3.0;
+
+/// How a group member matched; mirrors `SimilarityKind` without its payload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VideoMatchKind {
+    Identical,
+    SameContent,
+    SubClip,
+    Similar,
+}
+
+impl From<&SimilarityKind> for VideoMatchKind {
+    fn from(kind: &SimilarityKind) -> Self {
+        match kind {
+            SimilarityKind::Identical => Self::Identical,
+            SimilarityKind::SameContent => Self::SameContent,
+            SimilarityKind::SubClip { .. } => Self::SubClip,
+            SimilarityKind::Similar => Self::Similar,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct VideosEntry {
@@ -63,6 +86,10 @@ pub struct VideosEntry {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub duration: Option<f64>,
+
+    /// `None` marks the group representative.
+    #[serde(default)]
+    pub match_kind: Option<VideoMatchKind>,
 
     #[serde(skip)] // Saving it to cache is bad idea, because cache can be moved to another locations
     pub thumbnail_path: Option<PathBuf>,
@@ -118,6 +145,7 @@ impl FileEntry {
             width: None,
             height: None,
             duration: None,
+            match_kind: None,
             thumbnail_path: None,
         }
     }
@@ -155,6 +183,7 @@ pub struct SimilarVideosParameters {
     pub maximum_difference: f64,
     pub audio_length_ratio: f64,
     pub audio_min_duration_seconds: u32,
+    pub exclude_weak_matches: bool,
 }
 
 impl SimilarVideosParameters {
@@ -178,6 +207,7 @@ impl SimilarVideosParameters {
         maximum_difference: f64,
         audio_length_ratio: f64,
         audio_min_duration_seconds: u32,
+        exclude_weak_matches: bool,
     ) -> Self {
         assert!((0..=MAX_TOLERANCE).contains(&tolerance));
         assert!(ALLOWED_SKIP_FORWARD_AMOUNT.contains(&skip_forward_amount));
@@ -208,6 +238,7 @@ impl SimilarVideosParameters {
             maximum_difference,
             audio_length_ratio,
             audio_min_duration_seconds,
+            exclude_weak_matches,
         }
     }
 }

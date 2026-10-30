@@ -626,6 +626,12 @@ pub struct SimilarVideosArgs {
         long_help = "Videos with audio duration shorter than this value are excluded from audio comparison."
     )]
     pub audio_min_duration_seconds: u32,
+    #[clap(
+        long,
+        help = "Drop group members that only match as 'similar' (weak evidence)",
+        long_help = "Drop group members that only match as 'similar' (weak evidence). Groups left with fewer than two files are removed. Has no effect in reference folder mode."
+    )]
+    pub exclude_weak_matches: bool,
 }
 
 #[derive(Debug, clap::Args)]

@@ -15,7 +15,7 @@ use crate::common::tool_data::{CommonData, CommonToolData, DeleteItemType, Delet
 use crate::common::traits::{AllTraits, DebugPrint, DeletingItems, PrintResults, Search};
 use crate::flc;
 use crate::tools::similar_videos::core::{format_bitrate_opt, format_duration_opt};
-use crate::tools::similar_videos::{Info, SimilarVideos, SimilarVideosParameters};
+use crate::tools::similar_videos::{Info, SimilarVideos, SimilarVideosParameters, VideoMatchKind};
 
 impl AllTraits for SimilarVideos {}
 
@@ -124,17 +124,25 @@ impl PrintResults for SimilarVideos {
                 "".to_string()
             };
             let duration = format_duration_opt(file_entry.duration);
+            let kind = match file_entry.match_kind {
+                None => "Reference",
+                Some(VideoMatchKind::Identical) => "Identical",
+                Some(VideoMatchKind::SameContent) => "SameContent",
+                Some(VideoMatchKind::SubClip) => "SubClip",
+                Some(VideoMatchKind::Similar) => "Similar",
+            };
 
             writeln!(
                 writer,
-                "\"{}\" - {} - {} - {} - {} - {} - {}",
+                "\"{}\" - {} - {} - {} - {} - {} - {} - {}",
                 file_entry.path.to_string_lossy(),
                 format_size(file_entry.size, BINARY),
                 bitrate,
                 fps,
                 codec,
                 dimensions,
-                duration
+                duration,
+                kind
             )
         }
 
@@ -144,7 +152,7 @@ impl PrintResults for SimilarVideos {
             for struct_similar in &self.similar_vectors {
                 writeln!(
                     writer,
-                    "Found {} videos which have similar friends (path, size, bitrate, fps, codec, dimensions, duration)",
+                    "Found {} videos which have similar friends (path, size, bitrate, fps, codec, dimensions, duration, match kind)",
                     struct_similar.len()
                 )?;
                 for file_entry in struct_similar {
@@ -155,7 +163,7 @@ impl PrintResults for SimilarVideos {
         } else if !self.similar_referenced_vectors.is_empty() {
             write!(
                 writer,
-                "{} videos which have similar friends (path, size, bitrate, fps, codec, dimensions, duration)\n\n",
+                "{} videos which have similar friends (path, size, bitrate, fps, codec, dimensions, duration, match kind)\n\n",
                 self.similar_referenced_vectors.len()
             )?;
 

@@ -10,8 +10,8 @@ use log::debug;
 use rayon::prelude::*;
 use rusty_chromaprint::{Configuration, match_fingerprints};
 use similario_core::SignatureConfig;
-use similario_core::compare::{CompareConfig, find_similar};
-use similario_core::visual::{FfmpegTimeout, VideoSignature};
+use similario_core::compare::{CompareConfig, SimilarGroup, find_similar};
+use similario_core::visual::{DEFAULT_LOW_DETAIL_THRESHOLD, FfmpegTimeout, VideoSignature};
 
 use crate::common::audio_fingerprint::calc_fingerprint_and_duration;
 use crate::common::cache::{CACHE_VERSION, CACHE_VIDEO_VERSION, load_and_split_cache_generalized_by_path, save_and_connect_cache_generalized_by_path};
@@ -24,7 +24,7 @@ use crate::common::tool_data::{CommonData, CommonToolData};
 use crate::common::video_utils::{VIDEO_THUMBNAILS_SUBFOLDER, VideoMetadata, generate_thumbnail};
 use crate::flc;
 use crate::helpers::long_operation_watcher::run_with_long_operation_warnings;
-use crate::tools::similar_videos::{SimilarVideos, SimilarVideosParameters, VideoAudioEntry, VideosEntry};
+use crate::tools::similar_videos::{SimilarVideos, SimilarVideosParameters, VideoAudioEntry, VideoMatchKind, VideosEntry};
 
 impl SimilarVideos {
     pub fn new(params: SimilarVideosParameters) -> Self {
@@ -43,9 +43,10 @@ impl SimilarVideos {
     fn signature_config(&self) -> SignatureConfig {
         SignatureConfig {
             skip_secs: f64::from(self.params.skip_forward_amount),
-            window_count: self.params.window_count as usize,
+            max_windows_per_anchor: self.params.window_count as usize,
             window_secs: f64::from(self.params.duration),
             cropdetect: self.params.crop_detect,
+            low_detail_threshold: DEFAULT_LOW_DETAIL_THRESHOLD,
             audio_fingerprint: false,
             ffmpeg_timeout: FfmpegTimeout::default(), // TODO - in future, this may be configurable
         }
@@ -357,11 +358,12 @@ impl SimilarVideos {
         let exclude_same_size = self.get_params().exclude_videos_with_same_size;
         let exclude_same_resolution = self.get_params().exclude_videos_with_same_resolution;
         let mut collected_similar_videos: Vec<Vec<VideosEntry>> = Default::default();
-        for group in groups {
+        for group in &groups {
             let mut temp_vector: Vec<VideosEntry> = Vec::new();
             let mut bt_size: BTreeSet<u64> = Default::default();
             let mut bt_resolution: BTreeSet<(u32, u32)> = Default::default();
-            for path in &group.files {
+            // Representative first, so exclusions never drop it
+            for (path, match_kind) in group_paths_with_kinds(group) {
                 let key = path.to_string_lossy().to_string();
                 let Some(file_entry) = hashmap_with_file_entries.get(&key) else {
                     continue;
@@ -375,14 +377,18 @@ impl SimilarVideos {
                 {
                     continue;
                 }
-                temp_vector.push(file_entry.clone());
+                let mut file_entry = file_entry.clone();
+                file_entry.match_kind = match_kind;
+                temp_vector.push(file_entry);
             }
             if temp_vector.len() > 1 {
-                temp_vector.sort_unstable_by(|a, b| a.modified_date.cmp(&b.modified_date).then(a.path.cmp(&b.path)));
                 collected_similar_videos.push(temp_vector);
             }
         }
 
+        if !self.common_data.use_reference_folders && self.params.exclude_weak_matches {
+            collected_similar_videos = drop_weak_members(collected_similar_videos);
+        }
         self.similar_vectors = collected_similar_videos;
     }
 
@@ -641,6 +647,20 @@ fn exclude_same_size_and_resolution(similar_vectors: Vec<Vec<VideosEntry>>, excl
         .collect()
 }
 
+/// Representative path with `None`, then members with their kinds, in library order.
+fn group_paths_with_kinds(group: &SimilarGroup) -> impl Iterator<Item = (&std::path::Path, Option<VideoMatchKind>)> {
+    std::iter::once((group.representative.as_path(), None)).chain(group.members.iter().map(|m| (m.path.as_path(), Some(VideoMatchKind::from(&m.kind)))))
+}
+
+/// Removes members that only match as `Similar`, then groups left with fewer than two files.
+pub(crate) fn drop_weak_members(groups: Vec<Vec<VideosEntry>>) -> Vec<Vec<VideosEntry>> {
+    groups
+        .into_iter()
+        .map(|group| group.into_iter().filter(|e| e.match_kind != Some(VideoMatchKind::Similar)).collect::<Vec<_>>())
+        .filter(|group| group.len() > 1)
+        .collect()
+}
+
 fn audio_entry_to_videos_entry(ae: &VideoAudioEntry) -> VideosEntry {
     VideosEntry {
         path: ae.path.clone(),
@@ -654,6 +674,7 @@ fn audio_entry_to_videos_entry(ae: &VideoAudioEntry) -> VideosEntry {
         width: None,
         height: None,
         duration: Some(f64::from(ae.audio_duration_seconds)),
+        match_kind: None,
         thumbnail_path: None,
     }
 }
@@ -664,7 +685,7 @@ pub fn get_similar_videos_audio_cache_file() -> String {
 
 pub fn get_similar_videos_cache_file(skip_forward_amount: u32, duration: u32, crop_detect: bool, window_count: u32) -> String {
     let cd = if crop_detect { "on" } else { "off" };
-    format!("cache_similar_videos_{CACHE_VIDEO_VERSION}__skip_{skip_forward_amount}__dur_{duration}__cd_{cd}__wc_{window_count}.bin")
+    format!("cache_similar_videos_{CACHE_VIDEO_VERSION}__skip_{skip_forward_amount}__dur_{duration}__cd_{cd}__wpa_{window_count}.bin")
 }
 pub fn format_bitrate_opt(bitrate: Option<u64>) -> String {
     match bitrate {

@@ -620,6 +620,7 @@ pub(crate) fn scan_similar_videos<H: ScanResultHandler>(
         audio_maximum_difference,
         audio_length_ratio,
         audio_min_duration_seconds,
+        false, // exclude_weak_matches - not implemented, audio mode has no match kinds
     );
     let mut tool = SimilarVideos::new(params);
     tool.set_included_paths(dirs);

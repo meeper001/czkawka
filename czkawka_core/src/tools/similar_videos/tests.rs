@@ -7,9 +7,11 @@ use tempfile::TempDir;
 use crate::common::config_cache_path::set_config_cache_path_test;
 use crate::common::tool_data::CommonData;
 use crate::common::traits::Search;
+use crate::tools::similar_videos::core::drop_weak_members;
 use crate::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
-    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_WINDOW_COUNT, SimilarVideos, SimilarVideosParameters,
+    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_EXCLUDE_WEAK_MATCHES, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_WINDOW_COUNT, SimilarVideos,
+    SimilarVideosParameters, VideoMatchKind, VideosEntry,
 };
 
 static INIT: Once = Once::new();
@@ -47,6 +49,7 @@ fn make_params_visual() -> SimilarVideosParameters {
         DEFAULT_AUDIO_MAXIMUM_DIFFERENCE,
         DEFAULT_AUDIO_LENGTH_RATIO,
         DEFAULT_AUDIO_MIN_DURATION_SECONDS,
+        DEFAULT_EXCLUDE_WEAK_MATCHES,
     )
 }
 
@@ -71,6 +74,7 @@ fn make_params_audio() -> SimilarVideosParameters {
         DEFAULT_AUDIO_MAXIMUM_DIFFERENCE,
         DEFAULT_AUDIO_LENGTH_RATIO,
         DEFAULT_AUDIO_MIN_DURATION_SECONDS,
+        DEFAULT_EXCLUDE_WEAK_MATCHES,
     )
 }
 
@@ -219,6 +223,7 @@ fn test_similar_videos_reference_mode_deletes_only_non_reference() {
         height: None,
         duration: None,
         thumbnail_path: None,
+        match_kind: None,
     };
 
     let mut finder = SimilarVideos::new(make_params_visual());
@@ -232,4 +237,34 @@ fn test_similar_videos_reference_mode_deletes_only_non_reference() {
 
     assert!(reference.exists(), "Reference video must be kept");
     assert!(!duplicate.exists(), "Non-reference duplicate must be deleted (#1643)");
+}
+
+fn entry(path: &str, kind: Option<VideoMatchKind>) -> VideosEntry {
+    VideosEntry {
+        path: PathBuf::from(path),
+        size: 1,
+        modified_date: 0,
+        signature: None,
+        error: String::new(),
+        fps: None,
+        codec: None,
+        bitrate: None,
+        width: None,
+        height: None,
+        duration: None,
+        thumbnail_path: None,
+        match_kind: kind,
+    }
+}
+
+#[test]
+fn drop_weak_members_removes_similar_and_collapses_groups() {
+    let groups = vec![
+        vec![entry("r1", None), entry("m1", Some(VideoMatchKind::Identical)), entry("m2", Some(VideoMatchKind::Similar))],
+        vec![entry("r2", None), entry("m3", Some(VideoMatchKind::Similar))],
+    ];
+    let out = drop_weak_members(groups);
+    assert_eq!(out.len(), 1);
+    let paths: Vec<String> = out[0].iter().map(|e| e.path.to_string_lossy().to_string()).collect();
+    assert_eq!(paths, vec!["r1", "m1"]);
 }

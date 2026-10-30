@@ -58,8 +58,10 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 
 tempfile = "3.13"
 
-# Video Duplicates
-similario_core = "0.2.0"
+# Video Duplicates - fork with anchored windows and per member match kinds.
+# Path dependency while the fork is unpublished; switch to the git revision once pushed,
+# see docs/superpowers/specs/2026-10-30-similar-videos-accuracy-design.md section 6.1.
+similario_core = { path = "../../similario/similario_core" }
 filetime = "0.2.26"
 
 # For extracting video properties using ffprobe CLI
