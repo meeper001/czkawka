@@ -42,6 +42,8 @@ pub(crate) fn scan_similar_videos(a: Weak<MainWindow>, sd: ScanData) {
                 sd.custom_settings.similar_videos_audio_min_duration_seconds,
                 sd.custom_settings.similar_videos_exclude_weak_matches,
             );
+            // Audio fingerprint mode does not classify matches, so every entry has no kind
+            let show_match_kind = !sd.custom_settings.similar_videos_audio_check_content;
             let mut tool = SimilarVideos::new(params);
             set_common_settings(&mut tool, &sd.custom_settings, &sd.stop_flag);
 
@@ -78,7 +80,7 @@ pub(crate) fn scan_similar_videos(a: Weak<MainWindow>, sd: ScanData) {
             let messages_data = MessagesData { critical, messages };
 
             a.upgrade_in_event_loop(move |app| {
-                write_similar_videos_results(&app, vector, messages_data, info, sd, stopped_search, items_found, groups);
+                write_similar_videos_results(&app, vector, messages_data, info, sd, stopped_search, items_found, groups, show_match_kind);
             })
         })
         .expect("Cannot start thread - not much we can do here");
@@ -92,20 +94,21 @@ fn write_similar_videos_results(
     stopped_search: bool,
     items_found: usize,
     groups: usize,
+    show_match_kind: bool,
 ) {
     let scanning_time_str = format_time(info.scanning_time);
 
     let items = Rc::new(VecModel::default());
     for (ref_fe, vec_fe) in vector {
         if let Some(ref_fe) = ref_fe {
-            let (data_model_str, data_model_int) = prepare_data_model_similar_videos(ref_fe);
+            let (data_model_str, data_model_int) = prepare_data_model_similar_videos(ref_fe, show_match_kind);
             insert_data_to_model(&items, data_model_str, data_model_int, Some(true));
         } else {
             insert_data_to_model(&items, ModelRc::new(VecModel::default()), ModelRc::new(VecModel::default()), Some(false));
         }
 
         for fe in vec_fe {
-            let (data_model_str, data_model_int) = prepare_data_model_similar_videos(fe);
+            let (data_model_str, data_model_int) = prepare_data_model_similar_videos(fe, show_match_kind);
             insert_data_to_model(&items, data_model_str, data_model_int, None);
         }
     }
@@ -125,6 +128,7 @@ fn write_similar_videos_results(
     app.global::<GuiState>().set_info_text(messages_data.messages.into());
     reset_selection_at_end(app, ActiveTab::SimilarVideos);
 }
+
 pub(crate) fn match_kind_label(kind: Option<VideoMatchKind>) -> String {
     match kind {
         None => flk!("match_kind_reference"),
@@ -135,7 +139,7 @@ pub(crate) fn match_kind_label(kind: Option<VideoMatchKind>) -> String {
     }
 }
 
-fn prepare_data_model_similar_videos(fe: VideosEntry) -> (ModelRc<SharedString>, ModelRc<i32>) {
+fn prepare_data_model_similar_videos(fe: VideosEntry, show_match_kind: bool) -> (ModelRc<SharedString>, ModelRc<i32>) {
     let (directory, file) = split_path(fe.get_path());
     let bitrate = format_bitrate_opt(fe.bitrate);
     let fps = fe.fps.map(|e| format!("{e:.2}")).unwrap_or_default();
@@ -147,8 +151,9 @@ fn prepare_data_model_similar_videos(fe: VideosEntry) -> (ModelRc<SharedString>,
     };
     let preview_path = fe.thumbnail_path.as_ref().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
     let duration = format_duration_opt(fe.duration);
+    let match_kind = if show_match_kind { match_kind_label(fe.match_kind) } else { String::new() };
     let data_model_str_arr: [SharedString; MAX_STR_DATA_SIMILAR_VIDEOS] = [
-        match_kind_label(fe.match_kind).into(),
+        match_kind.into(),
         format_size(fe.size, BINARY).into(),
         file.into(),
         directory.into(),

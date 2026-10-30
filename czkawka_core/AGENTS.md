@@ -329,7 +329,7 @@ Tools that support reference directories: `Duplicate`, `SameMusic`,
 | `trash` | Move-to-trash |
 | `directories-next` | Config/cache path |
 | `fun_time` | `#[fun_time]` timing attribute |
-| `similario_core` | Video similarity; fork (`meeper001/similario`) with anchored windows and per member match kinds. Path dependency `../../similario` during development, pinned git revision once the fork is pushed (replaced `vid_dup_finder_lib`) |
+| `similario_core` | Video similarity; fork (`meeper001/similario`) with anchored windows and per member match kinds. Path dependency `../../similario/similario_core` during development, pinned git revision once the fork is pushed (replaced `vid_dup_finder_lib`) |
 
 Optional (behind features):
 - `heif` → `libheif-rs` – HEIC/HEIF image support

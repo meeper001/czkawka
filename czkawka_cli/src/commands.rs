@@ -551,7 +551,7 @@ pub struct SimilarVideosArgs {
         default_value_t = DEFAULT_SUBCLIP_MIN_MATCH,
         value_parser = parse_match_fraction,
         help = "Subclip match fraction (0.0-1.0)",
-        long_help = "Minimum fraction of clip windows that must align inside the source video to flag a sub-clip match (a shorter video contained inside a longer one)."
+        long_help = "Minimum fraction of clip windows that must align inside the source video to flag a sub-clip match (a shorter video contained inside a longer one). Only clips that start on the window grid of the longer file are found."
     )]
     pub subclip_min_match: f64,
     #[clap(

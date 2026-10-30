@@ -132,6 +132,8 @@ Definitions (all in seconds, config in `SignatureConfig`):
 - Very short files: if `duration - 0.5 < window_secs`, one start anchored window covering
   `[0, duration)` and no end anchored window. The window length used for the fps computation is
   the real covered length so the window still yields 16 frames.
+  If neither anchor yields a window (durations just above `window_secs + 0.5`), one start
+  anchored window over the whole file is used.
 
 Each `TemporalHash` gains `anchor: Anchor { Start, End }` and `index: u32` (the `k` above) in
 addition to `start_ms`, `end_ms`, `bits`. `VideoSignature` gains `stride_ms: u64` and
@@ -153,6 +155,9 @@ score below `low_detail_threshold` (config, default 8.0 on the 0 to 255 scale, c
 real footage) gets `low_detail = true` on its `TemporalHash`. The hash is still computed and
 stored so the diag tool can show it, but comparison ignores low detail windows entirely: they
 count neither as matching nor as overlapping.
+A file whose every window is low detail (very dark footage) has no evidence and matches nothing;
+czkawka reports a warning per such file. A relative fallback (keep the k most detailed windows)
+is a calibration follow up.
 
 Zero padding of missing frames and black frame replacement stay as they are. They now only
 affect windows that are marked low detail anyway, or windows that still have real content.
@@ -231,6 +236,8 @@ is required, and `subclip_min_match` applies to `matched / compared`. Because bo
 sparsely sampled, this only aligns when the clip starts at a multiple of the coarse stride in
 the source. That limitation is documented in the crate docs and in the Krokiet tooltip for the
 sub clip slider. Dense sampling for real sub clip search is left for a later round.
+Sub clip search needs at least two matching windows and is skipped when the two durations
+differ by less than one stride.
 
 ### 5.7 Extraction and crop detection
 

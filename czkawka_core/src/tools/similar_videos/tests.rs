@@ -10,7 +10,7 @@ use crate::common::config_cache_path::set_config_cache_path_test;
 use crate::common::consts::VIDEO_RESOLUTION_LIMIT;
 use crate::common::tool_data::CommonData;
 use crate::common::traits::{PrintResults, Search};
-use crate::tools::similar_videos::match_kinds::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members};
+use crate::tools::similar_videos::match_kinds::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members, has_no_informative_window};
 use crate::tools::similar_videos::properties::fill_video_properties;
 use crate::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
@@ -415,4 +415,30 @@ fn write_results_labels_reference_header_and_recomputed_kinds() {
     let text = String::from_utf8(out).unwrap();
     assert!(text.lines().any(|l| l.starts_with("\"ref\"") && l.ends_with(" - Reference")), "{text}");
     assert!(text.lines().any(|l| l.starts_with("\"same\"") && l.ends_with(" - Identical")), "{text}");
+}
+
+fn entry_with_low_detail_windows(path: &str, informative_index: Option<u32>) -> VideosEntry {
+    let mut e = entry_with_signature(path, false, None);
+    if let Some(sig) = e.signature.as_mut() {
+        for h in &mut sig.visual_hashes {
+            h.low_detail = Some(h.index) != informative_index;
+            h.detail_score = if h.low_detail { 1.0 } else { 50.0 };
+        }
+    }
+    e
+}
+
+#[test]
+fn has_no_informative_window_detects_fully_low_detail_signature() {
+    let dark = entry_with_low_detail_windows("dark.mp4", None);
+    let dark_sig = dark.signature.as_ref().unwrap();
+    assert_eq!(dark_sig.visual_hashes.len(), 5);
+    assert!(has_no_informative_window(dark_sig));
+
+    let one_informative = entry_with_low_detail_windows("partly_dark.mp4", Some(2));
+    assert!(!has_no_informative_window(one_informative.signature.as_ref().unwrap()));
+
+    let mut no_windows = signature("audio_only.mp4", false, None);
+    no_windows.visual_hashes.clear();
+    assert!(!has_no_informative_window(&no_windows));
 }

@@ -1,8 +1,15 @@
 use rayon::prelude::*;
 use similario_core::compare::CompareConfig;
 use similario_core::compare_signatures;
+use similario_core::visual::VideoSignature;
 
 use crate::tools::similar_videos::{VideoMatchKind, VideosEntry};
+
+/// True when the signature has visual windows and every one of them is low detail
+/// (black, faded or static footage), so it carries no evidence and can never match.
+pub(crate) fn has_no_informative_window(sig: &VideoSignature) -> bool {
+    !sig.visual_hashes.is_empty() && sig.visual_hashes.iter().all(|h| h.low_detail)
+}
 
 fn is_strong(e: &VideosEntry) -> bool {
     e.match_kind != Some(VideoMatchKind::Similar)

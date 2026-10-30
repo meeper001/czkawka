@@ -24,7 +24,7 @@ use crate::common::tool_data::{CommonData, CommonToolData};
 use crate::common::video_utils::{VIDEO_THUMBNAILS_SUBFOLDER, VideoMetadata, generate_thumbnail};
 use crate::flc;
 use crate::helpers::long_operation_watcher::run_with_long_operation_warnings;
-use crate::tools::similar_videos::match_kinds::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members};
+use crate::tools::similar_videos::match_kinds::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members, has_no_informative_window};
 use crate::tools::similar_videos::properties::fill_video_properties;
 use crate::tools::similar_videos::{SimilarVideos, SimilarVideosParameters, VideoAudioEntry, VideoMatchKind, VideosEntry};
 
@@ -200,6 +200,12 @@ impl SimilarVideos {
         for file_entry in vec_file_entry {
             if file_entry.error.is_empty() {
                 if let Some(sig) = file_entry.signature.clone() {
+                    if has_no_informative_window(&sig) {
+                        self.common_data
+                            .text_messages
+                            .warnings
+                            .push(flc!("core_video_all_windows_low_detail", path = file_entry.path.to_string_lossy().to_string()));
+                    }
                     let key = sig.path.to_string_lossy().to_string();
                     signatures.push(sig);
                     hashmap_with_file_entries.insert(key, file_entry);
