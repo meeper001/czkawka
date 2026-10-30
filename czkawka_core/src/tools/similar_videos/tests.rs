@@ -10,7 +10,8 @@ use crate::common::config_cache_path::set_config_cache_path_test;
 use crate::common::consts::VIDEO_RESOLUTION_LIMIT;
 use crate::common::tool_data::CommonData;
 use crate::common::traits::{PrintResults, Search};
-use crate::tools::similar_videos::core::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members, fill_video_properties};
+use crate::tools::similar_videos::match_kinds::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members};
+use crate::tools::similar_videos::properties::fill_video_properties;
 use crate::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
     DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_EXCLUDE_WEAK_MATCHES, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_WINDOW_COUNT, SimilarVideos,

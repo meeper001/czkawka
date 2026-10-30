@@ -1,4 +1,6 @@
 pub mod core;
+pub(crate) mod match_kinds;
+pub(crate) mod properties;
 pub mod traits;
 
 #[cfg(test)]

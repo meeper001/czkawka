@@ -9,14 +9,13 @@ use indexmap::{IndexMap, IndexSet};
 use log::debug;
 use rayon::prelude::*;
 use rusty_chromaprint::{Configuration, match_fingerprints};
+use similario_core::SignatureConfig;
 use similario_core::compare::{CompareConfig, SimilarGroup, find_similar};
 use similario_core::visual::{DEFAULT_LOW_DETAIL_THRESHOLD, FfmpegTimeout, VideoSignature};
-use similario_core::{SignatureConfig, compare_signatures};
 
 use crate::common::audio_fingerprint::calc_fingerprint_and_duration;
 use crate::common::cache::{CACHE_VERSION, CACHE_VIDEO_VERSION, load_and_split_cache_generalized_by_path, save_and_connect_cache_generalized_by_path};
 use crate::common::config_cache_path::get_config_cache_path;
-use crate::common::consts::VIDEO_RESOLUTION_LIMIT;
 use crate::common::dir_traversal::{DirTraversalBuilder, DirTraversalResult, inode, take_1_per_inode};
 use crate::common::model::{ToolType, WorkContinueStatus};
 use crate::common::progress_data::{CacheLoadPhase, ProgressData, SimilarVideosMode, SimilarVideosStage, ToolStage};
@@ -25,6 +24,8 @@ use crate::common::tool_data::{CommonData, CommonToolData};
 use crate::common::video_utils::{VIDEO_THUMBNAILS_SUBFOLDER, VideoMetadata, generate_thumbnail};
 use crate::flc;
 use crate::helpers::long_operation_watcher::run_with_long_operation_warnings;
+use crate::tools::similar_videos::match_kinds::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members};
+use crate::tools::similar_videos::properties::fill_video_properties;
 use crate::tools::similar_videos::{SimilarVideos, SimilarVideosParameters, VideoAudioEntry, VideoMatchKind, VideosEntry};
 
 impl SimilarVideos {
@@ -640,86 +641,6 @@ fn exclude_same_size_and_resolution(similar_vectors: Vec<Vec<VideosEntry>>, excl
 /// Representative path with `None`, then members with their kinds, in library order.
 fn group_paths_with_kinds(group: &SimilarGroup) -> impl Iterator<Item = (&std::path::Path, Option<VideoMatchKind>)> {
     std::iter::once((group.representative.as_path(), None)).chain(group.members.iter().map(|m| (m.path.as_path(), Some(VideoMatchKind::from(&m.kind)))))
-}
-
-/// Removes members that only match as `Similar`, then groups left with fewer than two files.
-pub(crate) fn drop_weak_members(groups: Vec<Vec<VideosEntry>>) -> Vec<Vec<VideosEntry>> {
-    groups
-        .into_iter()
-        .map(|group| group.into_iter().filter(|e| e.match_kind != Some(VideoMatchKind::Similar)).collect::<Vec<_>>())
-        .filter(|group| group.len() > 1)
-        .collect()
-}
-
-/// Reference mode variant of `drop_weak_members`: the header stays, pairs without members are removed.
-pub(crate) fn drop_weak_reference_members(groups: Vec<(VideosEntry, Vec<VideosEntry>)>) -> Vec<(VideosEntry, Vec<VideosEntry>)> {
-    groups
-        .into_iter()
-        .map(|(header, members)| (header, members.into_iter().filter(|e| e.match_kind != Some(VideoMatchKind::Similar)).collect::<Vec<_>>()))
-        .filter(|(_, members)| !members.is_empty())
-        .collect()
-}
-
-/// The reference file is generally not similario's representative, so kinds are recomputed against it.
-/// Members without a direct match (joined through the group) or without a signature are `Similar`.
-pub(crate) fn assign_reference_kinds(groups: &mut [(VideosEntry, Vec<VideosEntry>)], cfg: &CompareConfig) {
-    groups.par_iter_mut().for_each(|(header, members)| {
-        header.match_kind = None;
-        for member in members.iter_mut() {
-            let direct = match (&member.signature, &header.signature) {
-                (Some(member_sig), Some(header_sig)) => compare_signatures(member_sig, header_sig, cfg),
-                _ => None,
-            };
-            member.match_kind = Some(direct.map_or(VideoMatchKind::Similar, |m| VideoMatchKind::from(&m.kind)));
-        }
-    });
-}
-
-/// Copies properties from the signature metadata; runs ffprobe only when that metadata lacks dimensions.
-pub(crate) fn fill_video_properties(mut file_entry: VideosEntry) -> VideosEntry {
-    let Some(metadata) = file_entry.signature.as_ref().and_then(|s| s.metadata.clone()) else {
-        return read_video_properties_with_ffprobe(file_entry);
-    };
-    let (Some(width), Some(height)) = (metadata.width, metadata.height) else {
-        return read_video_properties_with_ffprobe(file_entry);
-    };
-    let limit_error = if width > VIDEO_RESOLUTION_LIMIT {
-        Some(flc!("core_video_width_exceeds_limit", width = width, limit = VIDEO_RESOLUTION_LIMIT))
-    } else if height > VIDEO_RESOLUTION_LIMIT {
-        Some(flc!("core_video_height_exceeds_limit", height = height, limit = VIDEO_RESOLUTION_LIMIT))
-    } else {
-        None
-    };
-    if let Some(e) = limit_error {
-        let path = file_entry.path.to_string_lossy();
-        file_entry.error = format!("Failed to read properties for file \"{path}\": reason {e}");
-        return file_entry;
-    }
-    file_entry.fps = metadata.fps;
-    file_entry.codec = metadata.codec;
-    file_entry.bitrate = metadata.bitrate_bps;
-    file_entry.width = Some(width);
-    file_entry.height = Some(height);
-    file_entry.duration = Some(metadata.duration_secs);
-    file_entry
-}
-
-fn read_video_properties_with_ffprobe(mut file_entry: VideosEntry) -> VideosEntry {
-    match VideoMetadata::from_path(&file_entry.path) {
-        Ok(metadata) => {
-            file_entry.fps = metadata.fps;
-            file_entry.codec = metadata.codec;
-            file_entry.bitrate = metadata.bitrate;
-            file_entry.width = metadata.width;
-            file_entry.height = metadata.height;
-            file_entry.duration = metadata.duration;
-        }
-        Err(e) => {
-            let path = file_entry.path.to_string_lossy();
-            file_entry.error = format!("Failed to read properties for file \"{path}\": reason {e}");
-        }
-    }
-    file_entry
 }
 
 fn audio_entry_to_videos_entry(ae: &VideoAudioEntry) -> VideosEntry {
