@@ -114,7 +114,15 @@ impl PrintResults for SimilarVideos {
     fn write_results<T: Write>(&self, writer: &mut T) -> std::io::Result<()> {
         self.write_base_search_paths(writer)?;
 
-        fn write_video_entry<T: Write>(writer: &mut T, file_entry: &crate::tools::similar_videos::VideosEntry) -> std::io::Result<()> {
+        // Audio mode has no match kinds, so the kind field is visual mode only
+        let show_kind = !self.params.check_audio_content;
+        let fields = if show_kind {
+            "path, size, bitrate, fps, codec, dimensions, duration, match kind"
+        } else {
+            "path, size, bitrate, fps, codec, dimensions, duration"
+        };
+
+        fn write_video_entry<T: Write>(writer: &mut T, file_entry: &crate::tools::similar_videos::VideosEntry, show_kind: bool) -> std::io::Result<()> {
             let bitrate = format_bitrate_opt(file_entry.bitrate);
             let fps = file_entry.fps.map(|e| format!("{e:.2}")).unwrap_or_default();
             let codec = file_entry.codec.clone().unwrap_or_default();
@@ -124,55 +132,49 @@ impl PrintResults for SimilarVideos {
                 "".to_string()
             };
             let duration = format_duration_opt(file_entry.duration);
-            let kind = match file_entry.match_kind {
-                None => "Reference",
-                Some(VideoMatchKind::Identical) => "Identical",
-                Some(VideoMatchKind::SameContent) => "SameContent",
-                Some(VideoMatchKind::SubClip) => "SubClip",
-                Some(VideoMatchKind::Similar) => "Similar",
-            };
-
-            writeln!(
+            write!(
                 writer,
-                "\"{}\" - {} - {} - {} - {} - {} - {} - {}",
+                "\"{}\" - {} - {} - {} - {} - {} - {}",
                 file_entry.path.to_string_lossy(),
                 format_size(file_entry.size, BINARY),
                 bitrate,
                 fps,
                 codec,
                 dimensions,
-                duration,
-                kind
-            )
+                duration
+            )?;
+            if show_kind {
+                let kind = match file_entry.match_kind {
+                    None => "Reference",
+                    Some(VideoMatchKind::Identical) => "Identical",
+                    Some(VideoMatchKind::SameContent) => "SameContent",
+                    Some(VideoMatchKind::SubClip) => "SubClip",
+                    Some(VideoMatchKind::Similar) => "Similar",
+                };
+                write!(writer, " - {kind}")?;
+            }
+            writeln!(writer)
         }
 
         if !self.similar_vectors.is_empty() {
             write!(writer, "{} videos which have similar friends\n\n", self.similar_vectors.len())?;
 
             for struct_similar in &self.similar_vectors {
-                writeln!(
-                    writer,
-                    "Found {} videos which have similar friends (path, size, bitrate, fps, codec, dimensions, duration, match kind)",
-                    struct_similar.len()
-                )?;
+                writeln!(writer, "Found {} videos which have similar friends ({fields})", struct_similar.len())?;
                 for file_entry in struct_similar {
-                    write_video_entry(writer, file_entry)?;
+                    write_video_entry(writer, file_entry, show_kind)?;
                 }
                 writeln!(writer)?;
             }
         } else if !self.similar_referenced_vectors.is_empty() {
-            write!(
-                writer,
-                "{} videos which have similar friends (path, size, bitrate, fps, codec, dimensions, duration, match kind)\n\n",
-                self.similar_referenced_vectors.len()
-            )?;
+            write!(writer, "{} videos which have similar friends ({fields})\n\n", self.similar_referenced_vectors.len())?;
 
             for (fe, struct_similar) in &self.similar_referenced_vectors {
                 writeln!(writer, "Found {} videos which have similar friends", struct_similar.len())?;
                 writeln!(writer)?;
-                write_video_entry(writer, fe)?;
+                write_video_entry(writer, fe, show_kind)?;
                 for file_entry in struct_similar {
-                    write_video_entry(writer, file_entry)?;
+                    write_video_entry(writer, file_entry, show_kind)?;
                 }
                 writeln!(writer)?;
             }

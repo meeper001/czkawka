@@ -6,7 +6,7 @@ use tempfile::TempDir;
 
 use crate::common::config_cache_path::set_config_cache_path_test;
 use crate::common::tool_data::CommonData;
-use crate::common::traits::Search;
+use crate::common::traits::{PrintResults, Search};
 use crate::tools::similar_videos::core::drop_weak_members;
 use crate::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
@@ -267,4 +267,24 @@ fn drop_weak_members_removes_similar_and_collapses_groups() {
     assert_eq!(out.len(), 1);
     let paths: Vec<String> = out[0].iter().map(|e| e.path.to_string_lossy().to_string()).collect();
     assert_eq!(paths, vec!["r1", "m1"]);
+}
+
+fn write_results_text(params: SimilarVideosParameters) -> String {
+    let mut finder = SimilarVideos::new(params);
+    finder.similar_vectors = vec![vec![entry("r1", None), entry("m1", Some(VideoMatchKind::SubClip))]];
+    let mut out = Vec::new();
+    finder.write_results(&mut out).unwrap();
+    String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn write_results_prints_match_kind_only_in_visual_mode() {
+    let visual = write_results_text(make_params_visual());
+    assert!(visual.contains("duration, match kind)"), "{visual}");
+    assert!(visual.lines().any(|l| l.starts_with("\"r1\"") && l.ends_with(" - Reference")), "{visual}");
+    assert!(visual.lines().any(|l| l.starts_with("\"m1\"") && l.ends_with(" - SubClip")), "{visual}");
+
+    let audio = write_results_text(make_params_audio());
+    assert!(!audio.contains("match kind"), "{audio}");
+    assert!(!audio.contains("Reference") && !audio.contains("SubClip"), "{audio}");
 }
