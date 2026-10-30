@@ -123,6 +123,12 @@ column_duration = Duration
 column_exif_tags = EXIF Tags
 column_new_name = New Name
 column_full_path = Full Path
+column_match = Match
+match_kind_reference = Reference
+match_kind_identical = Identical
+match_kind_same_content = Same content
+match_kind_subclip = Sub clip
+match_kind_similar = Similar
 
 # Slint translations
 ok_button = OK

@@ -631,7 +631,7 @@ pub(crate) fn set_settings_to_gui(app: &MainWindow, custom_settings: &SettingsCu
         settings.set_temporary_files_column_size(fnm(&[sel_px, size_px, name_px, path_px, mod_px], "temporary_files"));
         settings.set_big_files_column_size(fnm(&[sel_px, size_px, name_px, path_px, mod_px], "big_files"));
         settings.set_similar_images_column_size(fnm(&[sel_px, 80.0, 80.0, 80.0, name_px, path_px, mod_px], "similar_images"));
-        settings.set_similar_videos_column_size(fnm(&[sel_px, size_px, name_px, path_px, 80.0, 80.0, 80.0, 80.0, 80.0, mod_px], "similar_videos"));
+        settings.set_similar_videos_column_size(fnm(&[sel_px, 90.0, size_px, name_px, path_px, 80.0, 80.0, 80.0, 80.0, 80.0, mod_px], "similar_videos_v2"));
         settings.set_similar_music_column_size(fnm(&[sel_px, size_px, name_px, 80.0, 80.0, 80.0, 80.0, 80.0, 80.0, path_px, mod_px], "similar_music"));
         settings.set_invalid_symlink_column_size(fnm(&[sel_px, name_px, path_px, path_px, mod_px], "invalid_symlink"));
         settings.set_broken_files_column_size(fnm(&[sel_px, name_px, path_px, 200.0, size_px, mod_px], "broken_files"));
@@ -808,7 +808,7 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
         ("temporary_files".to_string(), settings.get_temporary_files_column_size().iter().collect::<Vec<_>>()),
         ("big_files".to_string(), settings.get_big_files_column_size().iter().collect::<Vec<_>>()),
         ("similar_images".to_string(), settings.get_similar_images_column_size().iter().collect::<Vec<_>>()),
-        ("similar_videos".to_string(), settings.get_similar_videos_column_size().iter().collect::<Vec<_>>()),
+        ("similar_videos_v2".to_string(), settings.get_similar_videos_column_size().iter().collect::<Vec<_>>()),
         ("similar_music".to_string(), settings.get_similar_music_column_size().iter().collect::<Vec<_>>()),
         ("invalid_symlink".to_string(), settings.get_invalid_symlink_column_size().iter().collect::<Vec<_>>()),
         ("broken_files".to_string(), settings.get_broken_files_column_size().iter().collect::<Vec<_>>()),

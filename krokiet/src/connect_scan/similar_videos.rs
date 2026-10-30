@@ -7,7 +7,7 @@ use czkawka_core::common::traits::{ResultEntry, Search};
 use czkawka_core::common::{format_time, split_path, split_path_compare};
 use czkawka_core::tools::similar_videos;
 use czkawka_core::tools::similar_videos::core::{format_bitrate_opt, format_duration_opt};
-use czkawka_core::tools::similar_videos::{SimilarVideos, SimilarVideosParameters, VideosEntry};
+use czkawka_core::tools::similar_videos::{SimilarVideos, SimilarVideosParameters, VideoMatchKind, VideosEntry};
 use humansize::{BINARY, format_size};
 use rayon::prelude::*;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
@@ -58,8 +58,10 @@ pub(crate) fn scan_similar_videos(a: Weak<MainWindow>, sd: ScanData) {
             } else {
                 tool.get_similar_videos().iter().cloned().map(|items| (None, items)).collect()
             };
-            for (_first_entry, vec_fe) in &mut vector {
-                vec_fe.par_sort_unstable_by(|a, b| match a.size.cmp(&b.size) {
+            for (header, vec_fe) in &mut vector {
+                // Without a reference header, the first entry is the representative and stays first
+                let to_sort = if header.is_none() && !vec_fe.is_empty() { &mut vec_fe[1..] } else { &mut vec_fe[..] };
+                to_sort.par_sort_unstable_by(|a, b| match a.size.cmp(&b.size) {
                     std::cmp::Ordering::Equal => split_path_compare(a.path.as_path(), b.path.as_path()),
                     std::cmp::Ordering::Less => std::cmp::Ordering::Greater,
                     std::cmp::Ordering::Greater => std::cmp::Ordering::Less,
@@ -123,6 +125,16 @@ fn write_similar_videos_results(
     app.global::<GuiState>().set_info_text(messages_data.messages.into());
     reset_selection_at_end(app, ActiveTab::SimilarVideos);
 }
+pub(crate) fn match_kind_label(kind: Option<VideoMatchKind>) -> String {
+    match kind {
+        None => flk!("match_kind_reference"),
+        Some(VideoMatchKind::Identical) => flk!("match_kind_identical"),
+        Some(VideoMatchKind::SameContent) => flk!("match_kind_same_content"),
+        Some(VideoMatchKind::SubClip) => flk!("match_kind_subclip"),
+        Some(VideoMatchKind::Similar) => flk!("match_kind_similar"),
+    }
+}
+
 fn prepare_data_model_similar_videos(fe: VideosEntry) -> (ModelRc<SharedString>, ModelRc<i32>) {
     let (directory, file) = split_path(fe.get_path());
     let bitrate = format_bitrate_opt(fe.bitrate);
@@ -136,6 +148,7 @@ fn prepare_data_model_similar_videos(fe: VideosEntry) -> (ModelRc<SharedString>,
     let preview_path = fe.thumbnail_path.as_ref().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
     let duration = format_duration_opt(fe.duration);
     let data_model_str_arr: [SharedString; MAX_STR_DATA_SIMILAR_VIDEOS] = [
+        match_kind_label(fe.match_kind).into(),
         format_size(fe.size, BINARY).into(),
         file.into(),
         directory.into(),
