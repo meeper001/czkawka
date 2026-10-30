@@ -349,6 +349,7 @@ fn translate_items(app: &MainWindow) {
     translation.set_stopping_scan_text(flk!("stopping_scan").into());
     translation.set_searching_text(flk!("searching").into());
     translation.set_subsettings_videos_crop_detect_text(flk!("subsettings_videos_crop_detect").into());
+    translation.set_subsettings_videos_exclude_weak_matches_text(flk!("subsettings_videos_exclude_weak_matches").into());
     translation.set_subsettings_videos_skip_forward_amount_text(flk!("subsettings_videos_skip_forward_amount").into());
     translation.set_subsettings_videos_vid_hash_duration_text(flk!("subsettings_videos_vid_hash_duration").into());
     translation.set_subsettings_videos_window_count_text(flk!("subsettings_videos_window_count").into());
@@ -618,7 +619,7 @@ fn apply_similar_videos_visual_preset(app: &MainWindow) {
             settings.set_similar_videos_sub_current_similarity(3.0);
             settings.set_similar_videos_window_count(8.0);
             settings.set_similar_videos_skip_forward_amount(15.0);
-            settings.set_similar_videos_vid_hash_duration(10.0);
+            settings.set_similar_videos_vid_hash_duration(6.0);
             settings.set_similar_videos_crop_detect(true);
             settings.set_similar_videos_duration_tolerance_pct(10.0);
             settings.set_similar_videos_min_matching_windows(0.8);
@@ -629,18 +630,18 @@ fn apply_similar_videos_visual_preset(app: &MainWindow) {
             settings.set_similar_videos_sub_current_similarity(14.0);
             settings.set_similar_videos_window_count(5.0);
             settings.set_similar_videos_skip_forward_amount(15.0);
-            settings.set_similar_videos_vid_hash_duration(10.0);
+            settings.set_similar_videos_vid_hash_duration(6.0);
             settings.set_similar_videos_crop_detect(true);
             settings.set_similar_videos_duration_tolerance_pct(25.0);
             settings.set_similar_videos_min_matching_windows(0.5);
             settings.set_similar_videos_subclip_min_match(0.4);
         }
-        // Movies: large skip (past intros), many windows, longer hash duration.
+        // Movies: large skip (past intros), many windows.
         SimilarVideosVisualPreset::Movies => {
             settings.set_similar_videos_sub_current_similarity(8.0);
             settings.set_similar_videos_window_count(8.0);
             settings.set_similar_videos_skip_forward_amount(90.0);
-            settings.set_similar_videos_vid_hash_duration(12.0);
+            settings.set_similar_videos_vid_hash_duration(6.0);
             settings.set_similar_videos_crop_detect(true);
             settings.set_similar_videos_duration_tolerance_pct(15.0);
             settings.set_similar_videos_min_matching_windows(0.6);

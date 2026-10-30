@@ -321,6 +321,11 @@ export component ToolSettings {
                     checked <=> Settings.similar_videos_sub_ignore_same_resolution;
                 }
 
+                CheckBoxWrapper {
+                    text: Translations.subsettings_videos_exclude_weak_matches_text;
+                    checked <=> Settings.similar_videos_exclude_weak_matches;
+                }
+
                 Rectangle { }
             }
 

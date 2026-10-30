@@ -180,6 +180,8 @@ pub struct SettingsCustom {
     pub similar_videos_vid_hash_duration: u32,
     #[serde(default = "default_similar_videos_crop_detect", deserialize_with = "deserialize_crop_detect_bool")]
     pub similar_videos_crop_detect: bool,
+    #[serde(default)]
+    pub similar_videos_exclude_weak_matches: bool,
     #[serde(default = "default_similar_videos_window_count")]
     pub similar_videos_window_count: u32,
     #[serde(default)]

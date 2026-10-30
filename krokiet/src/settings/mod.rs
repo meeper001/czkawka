@@ -483,6 +483,7 @@ pub(crate) fn set_settings_to_gui(app: &MainWindow, custom_settings: &SettingsCu
     settings.set_similar_videos_vid_hash_duration_max(*ALLOWED_VID_HASH_DURATION.end() as f32);
 
     settings.set_similar_videos_crop_detect(custom_settings.similar_videos_crop_detect);
+    settings.set_similar_videos_exclude_weak_matches(custom_settings.similar_videos_exclude_weak_matches);
     settings.set_similar_videos_window_count(
         custom_settings
             .similar_videos_window_count
@@ -708,6 +709,7 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
     let similar_videos_sub_ignore_same_resolution = settings.get_similar_videos_sub_ignore_same_resolution();
     let similar_videos_sub_similarity = settings.get_similar_videos_sub_current_similarity().round() as i32;
     let similar_videos_crop_detect = settings.get_similar_videos_crop_detect();
+    let similar_videos_exclude_weak_matches = settings.get_similar_videos_exclude_weak_matches();
     let similar_videos_window_count = settings.get_similar_videos_window_count() as u32;
     let similar_videos_visual_preset_index = settings.get_similar_videos_visual_preset_index();
     let similar_videos_duration_tolerance_pct = settings.get_similar_videos_duration_tolerance_pct();
@@ -894,6 +896,7 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
         similar_videos_skip_forward_amount,
         similar_videos_vid_hash_duration,
         similar_videos_crop_detect,
+        similar_videos_exclude_weak_matches,
         similar_videos_window_count,
         similar_videos_visual_preset_index,
         similar_videos_duration_tolerance_pct,
