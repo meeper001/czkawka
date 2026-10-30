@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - All code, comments, commit messages in English. Commit titles start with `[AI] `.
-- Plain `-` only; never the `—`/`–` dash characters in code, comments, docs or commits.
+- Plain `-` only; never the em dash or en dash characters in code, comments, docs or commits.
 - Format with `cargo +nightly fmt` then `cargo fmt`. No clippy warnings. In similario the workspace lints apply (`clippy::indexing_slicing = "warn"`, `allow_attributes = "warn"`, `clippy.toml` allows indexing and unwrap in tests); use `#[expect(clippy::indexing_slicing, reason = "...")]` where indexing is unavoidable, as the existing code does.
 - Functions around 30 to 50 lines, files at or below 500 lines (`compare/mod.rs` is 503 today and gets split).
 - `unwrap()` only in tests. Errors via `thiserror` enums, not strings.
