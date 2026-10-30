@@ -629,7 +629,7 @@ pub struct SimilarVideosArgs {
     #[clap(
         long,
         help = "Drop group members that only match as 'similar' (weak evidence)",
-        long_help = "Drop group members that only match as 'similar' (weak evidence). Groups left with fewer than two files are removed. Has no effect in reference folder mode."
+        long_help = "Drop group members that only match as 'similar' (weak evidence). Groups left with fewer than two files are removed. In reference folder mode, members that only match the reference file weakly are dropped."
     )]
     pub exclude_weak_matches: bool,
 }

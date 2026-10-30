@@ -2,12 +2,15 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Once};
 
+use similario_core::visual::{Anchor, HashBits, TemporalHash};
+use similario_core::{CompareConfig, VideoMetadata as SigMetadata, VideoSignature};
 use tempfile::TempDir;
 
 use crate::common::config_cache_path::set_config_cache_path_test;
+use crate::common::consts::VIDEO_RESOLUTION_LIMIT;
 use crate::common::tool_data::CommonData;
 use crate::common::traits::{PrintResults, Search};
-use crate::tools::similar_videos::core::drop_weak_members;
+use crate::tools::similar_videos::core::{assign_reference_kinds, drop_weak_members, drop_weak_reference_members, fill_video_properties};
 use crate::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
     DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_EXCLUDE_WEAK_MATCHES, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_WINDOW_COUNT, SimilarVideos,
@@ -287,4 +290,128 @@ fn write_results_prints_match_kind_only_in_visual_mode() {
     let audio = write_results_text(make_params_audio());
     assert!(!audio.contains("match kind"), "{audio}");
     assert!(!audio.contains("Reference") && !audio.contains("SubClip"), "{audio}");
+}
+
+fn signature(path: &str, far: bool, metadata: Option<SigMetadata>) -> VideoSignature {
+    let mut bits = HashBits::ZERO;
+    if far {
+        for i in 0..600 {
+            bits.set(i, true);
+        }
+    }
+    let visual_hashes = (0..5u32)
+        .map(|index| TemporalHash {
+            start_ms: u64::from(index) * 6000,
+            end_ms: u64::from(index + 1) * 6000,
+            anchor: Anchor::Start,
+            index,
+            low_detail: false,
+            detail_score: 50.0,
+            bits,
+        })
+        .collect();
+    VideoSignature {
+        path: PathBuf::from(path),
+        duration_ms: 30_000,
+        aspect_ratio: 16.0 / 9.0,
+        stride_ms: 6000,
+        window_ms: 6000,
+        visual_hashes,
+        audio_fingerprint: None,
+        metadata,
+    }
+}
+
+fn sig_metadata(width: Option<u32>, height: Option<u32>) -> SigMetadata {
+    SigMetadata {
+        duration_secs: 12.5,
+        fps: Some(25.0),
+        codec: Some("h264".to_string()),
+        bitrate_bps: Some(1_000_000),
+        width,
+        height,
+    }
+}
+
+fn entry_with_signature(path: &str, far: bool, metadata: Option<SigMetadata>) -> VideosEntry {
+    let mut e = entry(path, None);
+    e.signature = Some(signature(path, far, metadata));
+    e
+}
+
+const MISSING_VIDEO: &str = "/nonexistent/czkawka_test/missing_video.mp4";
+
+#[test]
+fn fill_video_properties_uses_signature_metadata_without_ffprobe() {
+    let out = fill_video_properties(entry_with_signature(MISSING_VIDEO, false, Some(sig_metadata(Some(1280), Some(720)))));
+    assert!(out.error.is_empty(), "{}", out.error);
+    assert_eq!(out.width, Some(1280));
+    assert_eq!(out.height, Some(720));
+    assert_eq!(out.fps, Some(25.0));
+    assert_eq!(out.codec.as_deref(), Some("h264"));
+    assert_eq!(out.bitrate, Some(1_000_000));
+    assert_eq!(out.duration, Some(12.5));
+}
+
+#[test]
+fn fill_video_properties_flags_oversized_video() {
+    // The limit in the message shows the error came from the signature metadata, not a failed ffprobe
+    let limit = VIDEO_RESOLUTION_LIMIT.to_string();
+    let out = fill_video_properties(entry_with_signature(MISSING_VIDEO, false, Some(sig_metadata(Some(VIDEO_RESOLUTION_LIMIT + 1), Some(720)))));
+    assert!(out.error.contains(&limit), "{}", out.error);
+    assert_eq!(out.width, None);
+    let out = fill_video_properties(entry_with_signature(MISSING_VIDEO, false, Some(sig_metadata(Some(1280), Some(VIDEO_RESOLUTION_LIMIT + 1)))));
+    assert!(out.error.contains(&limit), "{}", out.error);
+}
+
+#[test]
+fn fill_video_properties_falls_back_when_dimensions_missing() {
+    // ffprobe fails on the missing file, so a non empty error proves the fallback ran
+    let out = fill_video_properties(entry_with_signature(MISSING_VIDEO, false, Some(sig_metadata(None, Some(720)))));
+    assert!(!out.error.is_empty());
+    let out = fill_video_properties(entry_with_signature(MISSING_VIDEO, false, None));
+    assert!(!out.error.is_empty());
+}
+
+#[test]
+fn reference_kinds_relative_to_header() {
+    let mut groups = vec![(
+        entry_with_signature("header", false, None),
+        vec![entry_with_signature("same", false, None), entry_with_signature("far", true, None), entry("no_sig", None)],
+    )];
+    groups[0].0.match_kind = Some(VideoMatchKind::SubClip);
+    assign_reference_kinds(&mut groups, &CompareConfig::default());
+    assert_eq!(groups[0].0.match_kind, None);
+    assert_eq!(groups[0].1[0].match_kind, Some(VideoMatchKind::Identical));
+    assert_eq!(groups[0].1[1].match_kind, Some(VideoMatchKind::Similar));
+    assert_eq!(groups[0].1[2].match_kind, Some(VideoMatchKind::Similar));
+}
+
+#[test]
+fn drop_weak_reference_members_removes_similar_and_empty_pairs() {
+    let groups = vec![
+        (
+            entry("r1", None),
+            vec![entry("m1", Some(VideoMatchKind::Identical)), entry("m2", Some(VideoMatchKind::Similar))],
+        ),
+        (entry("r2", None), vec![entry("m3", Some(VideoMatchKind::Similar))]),
+    ];
+    let out = drop_weak_reference_members(groups);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].0.path, PathBuf::from("r1"));
+    let paths: Vec<String> = out[0].1.iter().map(|e| e.path.to_string_lossy().to_string()).collect();
+    assert_eq!(paths, vec!["m1"]);
+}
+
+#[test]
+fn write_results_labels_reference_header_and_recomputed_kinds() {
+    let mut groups = vec![(entry_with_signature("ref", false, None), vec![entry_with_signature("same", false, None)])];
+    assign_reference_kinds(&mut groups, &CompareConfig::default());
+    let mut finder = SimilarVideos::new(make_params_visual());
+    finder.similar_referenced_vectors = groups;
+    let mut out = Vec::new();
+    finder.write_results(&mut out).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(text.lines().any(|l| l.starts_with("\"ref\"") && l.ends_with(" - Reference")), "{text}");
+    assert!(text.lines().any(|l| l.starts_with("\"same\"") && l.ends_with(" - Identical")), "{text}");
 }
