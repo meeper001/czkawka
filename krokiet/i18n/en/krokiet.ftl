@@ -174,6 +174,7 @@ other_apps_system_info_collector_desc = Collects RAM/CPU usage from the OS and s
 included_paths = Included Paths
 excluded_paths = Excluded Paths
 ref = Ref
+use = Use
 path = Path
 tool_duplicate_files = Duplicate Files
 tool_empty_folders = Empty Folders

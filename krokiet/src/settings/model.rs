@@ -48,6 +48,8 @@ pub struct SettingsCustom {
     pub included_paths: Vec<PathBuf>,
     #[serde(default)]
     pub included_paths_referenced: Vec<PathBuf>,
+    #[serde(default)]
+    pub included_paths_disabled: Vec<PathBuf>,
     #[serde(default = "default_excluded_paths")]
     pub excluded_paths: Vec<PathBuf>,
     #[serde(default = "default_excluded_items")]
@@ -293,6 +295,14 @@ pub struct SettingsCustom {
 impl Default for SettingsCustom {
     fn default() -> Self {
         serde_json::from_str("{}").expect("Cannot fail creating {} from string")
+    }
+}
+
+impl SettingsCustom {
+    // Returns (included, referenced) paths without the disabled ones
+    pub(crate) fn enabled_included_paths(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        let enabled_paths = |paths: &[PathBuf]| paths.iter().filter(|p| !self.included_paths_disabled.contains(p)).cloned().collect::<Vec<_>>();
+        (enabled_paths(&self.included_paths), enabled_paths(&self.included_paths_referenced))
     }
 }
 
@@ -626,5 +636,55 @@ impl Default for SavedCustomSelectTabState {
             leave_one_in_group: true,
             columns: Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::SettingsCustom;
+
+    fn paths(items: &[&str]) -> Vec<PathBuf> {
+        items.iter().map(PathBuf::from).collect()
+    }
+
+    fn settings(included: &[&str], referenced: &[&str], disabled: &[&str]) -> SettingsCustom {
+        SettingsCustom {
+            included_paths: paths(included),
+            included_paths_referenced: paths(referenced),
+            included_paths_disabled: paths(disabled),
+            ..SettingsCustom::default()
+        }
+    }
+
+    #[test]
+    fn disabled_paths_are_removed_from_included_and_referenced() {
+        let s = settings(&["/a", "/b", "/c"], &["/b", "/c"], &["/a", "/c"]);
+        let (included, referenced) = s.enabled_included_paths();
+        assert_eq!(included, paths(&["/b"]));
+        assert_eq!(referenced, paths(&["/b"]));
+    }
+
+    #[test]
+    fn nothing_removed_when_no_paths_disabled() {
+        let s = settings(&["/a", "/b"], &["/b"], &[]);
+        let (included, referenced) = s.enabled_included_paths();
+        assert_eq!(included, paths(&["/a", "/b"]));
+        assert_eq!(referenced, paths(&["/b"]));
+    }
+
+    #[test]
+    fn disabled_referenced_path_disappears_from_reference_list() {
+        let s = settings(&["/a", "/b"], &["/b"], &["/b"]);
+        let (included, referenced) = s.enabled_included_paths();
+        assert_eq!(included, paths(&["/a"]));
+        assert!(referenced.is_empty());
+    }
+
+    #[test]
+    fn missing_disabled_field_deserializes_to_empty() {
+        let s: SettingsCustom = serde_json::from_str(r#"{"included_paths": ["/a"]}"#).expect("valid json");
+        assert!(s.included_paths_disabled.is_empty());
     }
 }

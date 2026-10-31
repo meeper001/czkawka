@@ -682,8 +682,9 @@ impl ActiveTab {
     }
 }
 
-pub(crate) fn create_included_paths_model_from_pathbuf(items: &[PathBuf], referenced: &[PathBuf]) -> ModelRc<IncludedPathsModel> {
+pub(crate) fn create_included_paths_model_from_pathbuf(items: &[PathBuf], referenced: &[PathBuf], disabled: &[PathBuf]) -> ModelRc<IncludedPathsModel> {
     let referenced_as_string = referenced.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>();
+    let disabled_as_string = disabled.iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>();
     let converted = items
         .iter()
         .map(|x| {
@@ -692,6 +693,7 @@ pub(crate) fn create_included_paths_model_from_pathbuf(items: &[PathBuf], refere
                 path: x.to_string_lossy().to_string().into(),
                 referenced_path: referenced_as_string.contains(&path_as_string),
                 focused_row: false,
+                enabled: !disabled_as_string.contains(&path_as_string),
             }
         })
         .collect::<Vec<_>>();
@@ -711,12 +713,12 @@ pub(crate) fn create_excluded_paths_model_from_pathbuf(items: &[PathBuf]) -> Mod
 
 pub(crate) fn check_if_there_are_any_included_folders(app: &MainWindow) -> bool {
     let included = app.global::<Settings>().get_included_paths_model();
-    included.iter().count() > 0
+    included.iter().any(|x| x.enabled)
 }
 
 pub(crate) fn check_if_all_included_dirs_are_referenced(app: &MainWindow) -> bool {
     let included = app.global::<Settings>().get_included_paths_model();
-    included.iter().all(|x| x.referenced_path)
+    included.iter().filter(|x| x.enabled).all(|x| x.referenced_path)
 }
 
 pub(crate) fn create_vec_model_from_vec_string(items: Vec<String>) -> VecModel<SharedString> {

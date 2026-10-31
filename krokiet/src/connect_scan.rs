@@ -180,8 +180,9 @@ where
 {
     stop_flag.store(false, Ordering::Relaxed);
 
-    component.set_included_paths(custom_settings.included_paths.clone());
-    component.set_reference_paths(custom_settings.included_paths_referenced.clone());
+    let (included_paths, reference_paths) = custom_settings.enabled_included_paths();
+    component.set_included_paths(included_paths);
+    component.set_reference_paths(reference_paths);
     component.set_excluded_paths(custom_settings.excluded_paths.clone());
     component.set_recursive_search(custom_settings.recursive_search);
     component.set_minimal_file_size(custom_settings.minimum_file_size as u64 * 1024);

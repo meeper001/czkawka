@@ -132,6 +132,7 @@ fn add_included_paths(settings: &Settings, folders: &[String]) {
         path: (*path).into(),
         referenced_path: false,
         focused_row: false,
+        enabled: true,
     }));
 
     new_folders.sort_by_key(|x| x.path.clone());

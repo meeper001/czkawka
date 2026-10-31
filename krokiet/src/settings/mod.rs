@@ -412,19 +412,25 @@ pub(crate) fn set_settings_to_gui(app: &MainWindow, custom_settings: &SettingsCu
     let cli_args_has_paths = cli_args
         .as_ref()
         .is_some_and(|c| !c.included_items.is_empty() || !c.excluded_items.is_empty() || !c.referenced_items.is_empty());
-    let (included, referenced, excluded) = if cli_args_has_paths {
+    let (included, referenced, disabled, excluded) = if cli_args_has_paths {
         let cli_args = cli_args.expect("checked above via cli_args_has_paths");
         let vs_to_vp = |vec: Vec<String>| vec.into_iter().map(PathBuf::from).collect::<Vec<_>>();
-        (vs_to_vp(cli_args.included_items), vs_to_vp(cli_args.referenced_items), vs_to_vp(cli_args.excluded_items))
+        (
+            vs_to_vp(cli_args.included_items),
+            vs_to_vp(cli_args.referenced_items),
+            Vec::new(),
+            vs_to_vp(cli_args.excluded_items),
+        )
     } else {
         (
             custom_settings.included_paths.clone(),
             custom_settings.included_paths_referenced.clone(),
+            custom_settings.included_paths_disabled.clone(),
             custom_settings.excluded_paths.clone(),
         )
     };
     // Included directories
-    let included_paths = create_included_paths_model_from_pathbuf(&included, &referenced);
+    let included_paths = create_included_paths_model_from_pathbuf(&included, &referenced, &disabled);
     settings.set_included_paths_model(included_paths);
 
     // Excluded directories
@@ -658,6 +664,11 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
         .filter(|model| model.referenced_path)
         .map(|model| PathBuf::from(model.path.as_str()))
         .collect::<Vec<_>>();
+    let included_paths_disabled = included_paths_model
+        .iter()
+        .filter(|model| !model.enabled)
+        .map(|model| PathBuf::from(model.path.as_str()))
+        .collect::<Vec<_>>();
 
     let excluded_paths_model = settings.get_excluded_paths_model();
     let excluded_paths = excluded_paths_model.iter().map(|model| PathBuf::from(model.path.as_str())).collect::<Vec<_>>();
@@ -824,6 +835,7 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
     SettingsCustom {
         included_paths,
         included_paths_referenced,
+        included_paths_disabled,
         excluded_paths,
         excluded_items,
         allowed_extensions,

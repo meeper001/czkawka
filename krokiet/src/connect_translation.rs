@@ -111,6 +111,7 @@ fn translate_items(app: &MainWindow) {
     translation.set_included_paths_text(flk!("included_paths").into());
     translation.set_excluded_paths_text(flk!("excluded_paths").into());
     translation.set_ref_text(flk!("ref").into());
+    translation.set_use_text(flk!("use").into());
     translation.set_path_text(flk!("path").into());
     translation.set_tool_duplicate_files_text(flk!("tool_duplicate_files").into());
     translation.set_tool_empty_folders_text(flk!("tool_empty_folders").into());

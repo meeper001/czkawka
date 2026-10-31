@@ -12,8 +12,12 @@ component PathRow inherits Rectangle {
     in property <bool> show_ref_col;
     in property <bool> referenced_path;
     in property <length> ref_col_width: 33px;
+    in property <bool> show_enabled_col;
+    in property <bool> enabled: true;
+    in property <length> enabled_col_width: 33px;
     callback row_clicked(bool /*can_unselect*/);
     callback ref_toggled(bool);
+    callback enabled_toggled(bool);
     callback delete_clicked();
 
     height: 30px;
@@ -38,6 +42,12 @@ component PathRow inherits Rectangle {
         spacing: 0px;
         width: parent.width;
 
+        if root.show_enabled_col : CheckBox {
+            checked: root.enabled;
+            toggled => { root.enabled_toggled(self.checked); }
+            width: root.enabled_col_width;
+        }
+
         if root.show_ref_col : CheckBox {
             checked: root.referenced_path;
             toggled => { root.ref_toggled(self.checked); }
@@ -49,6 +59,7 @@ component PathRow inherits Rectangle {
             horizontal-stretch: 1.0;
             height: parent.height;
             text: root.path;
+            opacity: root.enabled ? 1.0 : 0.4;
             vertical-alignment: center;
             horizontal-alignment: left;
         }
@@ -77,6 +88,7 @@ export component IncludedPaths {
     in-out property <int> current_index <=> Settings.included_paths_model_selected_idx;
 
     in-out property <length> size_referenced_path: 33px;
+    in-out property <length> size_enabled_path: 33px;
     min-width: 50px;
 
     function handle_click(idx: int, can_unselect: bool) {
@@ -96,6 +108,14 @@ export component IncludedPaths {
     VerticalLayout {
         HorizontalLayout {
             spacing: 5px;
+            Text {
+                text <=> Translations.use_text;
+                width: size_enabled_path;
+                font-size: FontSizes.normal;
+                horizontal-alignment: center;
+                font-weight: FontSizes.bold_weight;
+            }
+
             Text {
                 text <=> Translations.ref_text;
                 width: size_referenced_path;
@@ -119,8 +139,12 @@ export component IncludedPaths {
                 referenced_path: r.referenced_path;
                 show_ref_col: true;
                 ref_col_width: size_referenced_path;
+                enabled: r.enabled;
+                show_enabled_col: true;
+                enabled_col_width: size_enabled_path;
                 row_clicked(can_unselect) => { handle_click(idx, can_unselect); }
                 ref_toggled(checked) => { model[idx].referenced_path = checked; }
+                enabled_toggled(checked) => { model[idx].enabled = checked; }
                 delete_clicked => { Callabler.remove_item_paths(true, idx); }
             }
         }
