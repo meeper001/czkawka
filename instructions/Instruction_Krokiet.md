@@ -230,7 +230,7 @@ Toggle at the top: **Compare by audio fingerprint** - switches between visual an
 
 **Visual mode** (default):
 - Quick preset: Custom / Near-identical / Similar / Movies (long skip). Non-custom presets set the sliders below automatically.
-- When Custom: Max difference (0-20, default 15), Skip duration [s], Video hash duration, Window count (default 5), Duration tolerance [%] (default 20), Min matching windows (default 60%), Subclip min match
+- When Custom: Max difference (0-20, default 6), Skip duration [s], Video hash duration, Window count (default 5), Duration tolerance [%] (default 20), Min matching windows (default 60%), Subclip min match
 - Letterbox crop detect (Custom only)
 - Ignore videos with same size
 - Ignore videos with same resolution

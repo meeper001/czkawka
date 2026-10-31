@@ -21,6 +21,8 @@ use crate::common::tool_data::CommonToolData;
 use crate::common::traits::ResultEntry;
 
 pub const MAX_TOLERANCE: i32 = 20;
+/// Default "max difference" (0-`MAX_TOLERANCE`); maps to Hamming tolerance 0.15, the similario_core default.
+pub const DEFAULT_VIDEO_TOLERANCE: i32 = 6;
 
 pub const DEFAULT_CROP_DETECT: bool = true;
 

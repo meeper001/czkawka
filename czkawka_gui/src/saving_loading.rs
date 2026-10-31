@@ -7,6 +7,7 @@ use czkawka_core::common::get_all_available_threads;
 use czkawka_core::common::items::DEFAULT_EXCLUDED_ITEMS;
 use czkawka_core::common::model::CheckingMethod;
 use czkawka_core::tools::similar_images::SIMILAR_VALUES;
+use czkawka_core::tools::similar_videos::DEFAULT_VIDEO_TOLERANCE;
 use gtk4::prelude::*;
 use gtk4::{ListStore, ScrolledWindow, TextView, TreeView};
 use serde::{Deserialize, Serialize};
@@ -62,7 +63,7 @@ const DEFAULT_NUMBER_OF_BIGGEST_FILES: &str = "50";
 const DEFAULT_SIMILAR_IMAGES_SIMILARITY: f32 = 0.0;
 const DEFAULT_SIMILAR_IMAGES_IGNORE_SAME_SIZE: bool = false;
 const DEFAULT_SIMILAR_IMAGES_GEOMETRIC_INVARIANCE: u32 = 0;
-const DEFAULT_SIMILAR_VIDEOS_SIMILARITY: f32 = 15.0;
+const DEFAULT_SIMILAR_VIDEOS_SIMILARITY: f32 = DEFAULT_VIDEO_TOLERANCE as f32;
 const DEFAULT_SIMILAR_VIDEOS_IGNORE_SAME_SIZE: bool = false;
 
 pub const DEFAULT_MINIMAL_FILE_SIZE: &str = "16384";

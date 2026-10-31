@@ -597,13 +597,13 @@ pub(crate) fn scan_similar_videos<H: ScanResultHandler>(
 ) -> Vec<FileItem> {
     use czkawka_core::tools::similar_videos::{
         DEFAULT_CROP_DETECT, DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SKIP_FORWARD_AMOUNT, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_VID_HASH_DURATION,
-        DEFAULT_WINDOW_COUNT, SimilarVideos, SimilarVideosParameters, VideosEntry,
+        DEFAULT_VIDEO_TOLERANCE, DEFAULT_WINDOW_COUNT, SimilarVideos, SimilarVideosParameters, VideosEntry,
     };
     let (ptx, fwd) = spawn_progress_forwarder(Arc::clone(handler), scan_id);
     let params = SimilarVideosParameters::new(
-        10,    // tolerance (not used in audio mode)
-        false, // exclude_videos_with_same_size
-        false, // exclude_videos_with_same_resolution
+        DEFAULT_VIDEO_TOLERANCE, // tolerance (not used in audio mode)
+        false,                   // exclude_videos_with_same_size
+        false,                   // exclude_videos_with_same_resolution
         DEFAULT_SKIP_FORWARD_AMOUNT,
         DEFAULT_VID_HASH_DURATION,
         DEFAULT_CROP_DETECT,

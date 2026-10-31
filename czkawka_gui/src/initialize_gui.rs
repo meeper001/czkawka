@@ -1,5 +1,5 @@
 use czkawka_core::tools::similar_images::SIMILAR_VALUES;
-use czkawka_core::tools::similar_videos::MAX_TOLERANCE;
+use czkawka_core::tools::similar_videos::{DEFAULT_VIDEO_TOLERANCE, MAX_TOLERANCE};
 use gtk4::prelude::*;
 
 use crate::gtk_traits::ComboBoxTraits;
@@ -60,7 +60,7 @@ pub(crate) fn initialize_gui(gui_data: &GuiData) {
 
         // Set step increment
         let scale_similarity_similar_videos = gui_data.main_notebook.scale_similarity_similar_videos.clone();
-        scale_set_min_max_values(&scale_similarity_similar_videos, 0_f64, MAX_TOLERANCE as f64, 15_f64, Some(1_f64));
+        scale_set_min_max_values(&scale_similarity_similar_videos, 0_f64, MAX_TOLERANCE as f64, DEFAULT_VIDEO_TOLERANCE as f64, Some(1_f64));
     }
 
     //// Window progress

@@ -14,8 +14,8 @@ use crate::tools::similar_videos::match_kinds::{assign_reference_kinds, drop_wea
 use crate::tools::similar_videos::properties::fill_video_properties;
 use crate::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
-    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_EXCLUDE_WEAK_MATCHES, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_WINDOW_COUNT, SimilarVideos,
-    SimilarVideosParameters, VideoMatchKind, VideosEntry,
+    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_EXCLUDE_WEAK_MATCHES, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_VIDEO_TOLERANCE, DEFAULT_WINDOW_COUNT,
+    SimilarVideos, SimilarVideosParameters, VideoMatchKind, VideosEntry,
 };
 
 static INIT: Once = Once::new();
@@ -34,7 +34,7 @@ fn setup_cache_path() {
 
 fn make_params_visual() -> SimilarVideosParameters {
     SimilarVideosParameters::new(
-        10,
+        DEFAULT_VIDEO_TOLERANCE,
         false,
         false,
         15,
@@ -59,7 +59,7 @@ fn make_params_visual() -> SimilarVideosParameters {
 
 fn make_params_audio() -> SimilarVideosParameters {
     SimilarVideosParameters::new(
-        10,
+        DEFAULT_VIDEO_TOLERANCE,
         false,
         false,
         15,

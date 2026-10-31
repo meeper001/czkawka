@@ -339,7 +339,7 @@ czkawka_cli video -d <dirs> [options]
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `-t` / `--tolerance` | 10 | Frame difference threshold (0-20) |
+| `-t` / `--tolerance` | 6 | Frame difference threshold (0-20) |
 | `-A` / `--scan-duration` | 10 | Seconds of video to scan per file |
 | `-U` / `--skip-forward-amount` | 15 | Seconds to skip at the start of each video |
 | `-B` / `--crop-detect` | true | Detect and ignore letterbox black bars before hashing |

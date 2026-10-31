@@ -397,7 +397,7 @@ Similar Videos works by sampling frames from the video and computing visual perc
 
 The Krokiet GUI exposes visual presets (Custom, Near-identical, Similar, Movies) that set sensible values; the underlying parameters (also exposed individually in the CLI) are:
 
-- **Max difference / tolerance**: how different two videos may be and still match (`0-20`; GUI default `15`, CLI `-t` default `10`). Lower = stricter.
+- **Max difference / tolerance**: how different two videos may be and still match (`0-20`; GUI default `6`, CLI `-t` default `6`). Lower = stricter.
 - **Skip forward amount** (`--skip-forward-amount`, default `15` s): how many seconds to seek into the video before sampling begins, to skip intros/black openers (`0-300`; `0` = no skip).
 - **Scan duration** (`-A`, default `10` s): how long a span of the video is sampled to build the signature.
 - **Window count** (default per preset, `1-20`): how many temporal windows are sampled. More windows = more accurate but slower.
