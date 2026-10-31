@@ -133,8 +133,15 @@ pub fn audio_alignment(fp_a: &[u32], fp_b: &[u32], cfg: &CompareConfig) -> Optio
    seconds; `diag` reports `audio coverage too low` otherwise.
 4. Files without a fingerprint return `None`.
 
-Cost per pair is one `match_fingerprints` call, which sorts both fingerprints and is estimated
-at about 2 ms for two 50 minute files (25k items each). For the user's 3000 file library most
+Cost per pair is one `match_fingerprints` call. Measured (spike in
+`/mnt/c/src/videodedup/temp/audio_spike`): 2.6 ms for two one hour fingerprints (29.6k and
+27.2k items), 0.6 ms for two ten minute ones; the 3 s shifted pair returns one segment covering
+100 % at offset -2.97 s, the pair with 5 minutes cut one segment covering 100 % at -299.99 s,
+an unrelated pair returns no segment. Fingerprinting itself (symphonia decode plus chromaprint,
+one thread per file) costs about 100 s per hour of audio, and symphonia cannot decode some
+containers (wmv with WMA audio): such files get no fingerprint, a warning, and the standard
+path only. czkawka's fingerprint pass uses the same decoder and preset, so cached fingerprints
+and `diag`'s are compatible. For the user's 3000 file library most
 pairs are within the 40 % duration bound, so a few million calls: minutes to tens of minutes on
 all cores, on every scan with the option on. The plan measures this first on two 50 minute
 fingerprints. If a full library compare would exceed 15 minutes on 8 cores, the plan adds a
@@ -183,13 +190,22 @@ B at `offset + start` through the same pipeline as 5.3, one ffmpeg call per wind
 crop from 5.3. Distances go to `decide_aligned` with `single_window_file = false`: ratio >=
 `min_matching_windows`, matched >= min(3, compared).
 
-Kind:
+Kind, from the overlap of the two files' time spans at the refined offset (`covered(x)` =
+overlap / duration of x):
 
-- Overlap covers at least 90 % of both files: `Identical` when score >= 0.97, else
-  `SameContent`.
-- Otherwise `SubClip { offset_ms, clip_is }`, clip = shorter file, `offset_ms` = where the clip
-  starts in the source, when the clip's covered fraction is at least `subclip_min_match`.
-- `Similar` is never produced by this path.
+- `covered(a) >= 0.9` and `covered(b) >= 0.9`: `Identical` when score >= 0.97, else
+  `SameContent`. The user's pair 3 (3 s intro on one side, 1 s cut on the other) lands here.
+- Otherwise, when the shorter file is contained in the longer one (`covered(shorter) >= 0.9`):
+  `SubClip { offset_ms, clip_is }`, clip = shorter file, `offset_ms` = where the clip starts in
+  the source, clamped at 0. The user's pair 1 (intro and outro added) lands here with the
+  original as the clip.
+- Otherwise (both files have material the other lacks, for example an intro added on one side
+  and an ending cut on the other): `SameContent` when the overlap is at least
+  `subclip_min_fraction` of the longer file, else no match. The alignment in the `PairMatch`
+  carries the overlap for `diag`; the Match column shows SameContent, which reads as "same
+  content, different edits".
+- `Similar` is never produced by this path. `subclip_min_match` keeps its meaning (fraction of
+  matched windows) and is applied by `decide_aligned` as today.
 
 `PairMatch` gains `pub alignment: Option<Alignment>` (`None` on the standard path). Group member
 kinds and scores keep their shape, so czkawka's Match column is unchanged.
@@ -291,8 +307,8 @@ as last time.
 
 1. Unit and synthetic tests green in the fork; czkawka tests green; `just fix` on a machine with
    the libraries.
-2. Timing: compare phase with the option on over the user's test folders, and `match_fingerprints`
-   cost per pair for two 50 minute files, recorded in 8.1.
+2. Timing: compare phase with the option on over the user's test folders, recorded in 8.1
+   (`match_fingerprints` per pair is already measured in 5.1).
 3. Calibration on the user's shifted pairs plus unrelated pairs via diag, thresholds adjusted,
    recorded in 8.1.
 
@@ -321,6 +337,8 @@ dependencies only, ffmpeg as an external process, only `i18n/en` edited, fork li
 - No custom fingerprint matcher: the single offset of `match_fingerprints` is used, drift is
   caught at stage 2. A pre-filter index is added only if the measured compare cost demands it.
 - `Similar` is never produced by the alignment path.
+- Partial overlaps on both sides report `SameContent` above the sub clip minimum (section 5.4)
+  rather than a new kind, so the Match column and czkawka stay unchanged.
 
 ## 11. Left to the builder
 
