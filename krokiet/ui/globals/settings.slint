@@ -92,7 +92,8 @@ export global Settings {
     in-out property <bool> similar_videos_sub_ignore_same_size;
     in-out property <bool> similar_videos_sub_ignore_same_resolution;
     in-out property <float> similar_videos_sub_max_similarity: 20;
-    in-out property <float> similar_videos_sub_current_similarity: 15;
+    // Mirrors czkawka_core DEFAULT_VIDEO_TOLERANCE.
+    in-out property <float> similar_videos_sub_current_similarity: 6;
 
     in-out property <float> similar_videos_skip_forward_amount: 15;
     in-out property <float> similar_videos_skip_forward_amount_max: 360;

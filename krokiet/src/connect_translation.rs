@@ -616,7 +616,7 @@ fn apply_similar_videos_visual_preset(app: &MainWindow) {
         SimilarVideosVisualPreset::Custom => {}
         // Near-identical: strict tolerance, dense sampling, default skip.
         SimilarVideosVisualPreset::NearIdentical => {
-            settings.set_similar_videos_sub_current_similarity(3.0);
+            settings.set_similar_videos_sub_current_similarity(4.0);
             settings.set_similar_videos_window_count(8.0);
             settings.set_similar_videos_skip_forward_amount(15.0);
             settings.set_similar_videos_vid_hash_duration(6.0);
@@ -627,7 +627,7 @@ fn apply_similar_videos_visual_preset(app: &MainWindow) {
         }
         // Similar: loose tolerance, moderate sampling.
         SimilarVideosVisualPreset::Similar => {
-            settings.set_similar_videos_sub_current_similarity(14.0);
+            settings.set_similar_videos_sub_current_similarity(10.0);
             settings.set_similar_videos_window_count(5.0);
             settings.set_similar_videos_skip_forward_amount(15.0);
             settings.set_similar_videos_vid_hash_duration(6.0);
@@ -638,7 +638,7 @@ fn apply_similar_videos_visual_preset(app: &MainWindow) {
         }
         // Movies: large skip (past intros), many windows.
         SimilarVideosVisualPreset::Movies => {
-            settings.set_similar_videos_sub_current_similarity(8.0);
+            settings.set_similar_videos_sub_current_similarity(6.0);
             settings.set_similar_videos_window_count(8.0);
             settings.set_similar_videos_skip_forward_amount(90.0);
             settings.set_similar_videos_vid_hash_duration(6.0);

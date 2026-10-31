@@ -91,7 +91,7 @@ Root causes found
 8. ffprobe runs twice per file (inside similario, stored in `sig.metadata`, and again in
    czkawka's `read_video_properties`). One ffmpeg process per window plus a separate crop
    pre scan process.
-9. Krokiet's slider default is 15 of 20, which maps to a Hamming tolerance of 0.375. The
+9. Krokiet's slider default was 15 of 20, which maps to a Hamming tolerance of 0.375. The
    library default is 0.30. Thresholds will be recalibrated after the algorithm changes, so the
    current numbers are not treated as meaningful.
 
@@ -184,7 +184,10 @@ Decision for an index aligned alignment:
   Exception: when the shorter file has exactly one window in total (very short clip),
   `compared = 1` is accepted but the window must be within `tolerance / 2`.
 - `ratio = matched / compared`.
-- `ratio >= min_matching_windows`: kind is `Identical` if `score >= 0.97`, else `SameContent`.
+- `ratio >= min_matching_windows` and `matched >= min(3, compared)`: kind is `Identical` if
+  `score >= 0.97`, else `SameContent`. The three window floor (added in calibration) keeps one
+  shared credits window plus one chance match out of three compared windows from passing as a
+  full match; with fewer than three compared windows all of them must match.
 - `ratio >= min_matching_windows / 2` and `matched >= 2`: kind `Similar`.
 - Otherwise no match for this alignment.
 
@@ -217,9 +220,13 @@ pub struct SimilarMember {
 ```
 
 Grouping rule: iterate pair matches sorted by descending score. A pair of two unassigned files
-starts a group with the first file as representative. A file joins an existing group only if it
-matches the representative and every current member of that group (a clique rule, computed with
-`compare_pair`, no score threshold beyond the pair rule itself). Its stored kind and score are
+starts a group; the representative is the file of the two with more pair matches overall (the
+hub that trimmed and extended copies all align with), then the longer one, then the first. A file joins an existing group only if it
+matches the representative (a star rule, computed with `compare_pair`, no score threshold beyond
+the pair rule itself). Members do not have to match each other: a copy with an added intro and a
+copy with a trimmed end never align with each other but both match the original. Daisy chains are
+still rejected because a candidate is only ever compared with the representative, never with
+another member. Its stored kind and score are
 those of its match to the representative. Pairs whose files are both already assigned are
 ignored, as today. The old `files` and group level `kind` fields are removed; the fork does not
 promise API compatibility with the crates.io release and czkawka is its only consumer.
@@ -282,7 +289,8 @@ fork's maintainer benefits from it.
   excluded, Identical versus SameContent versus Similar thresholds, end anchored match when
   start anchored fails.
 - Unit tests for the neighbour sweep: every pair within tolerance compared once.
-- Unit tests for grouping: clique rule rejects daisy chains, per member kinds.
+- Unit tests for grouping: star rule rejects daisy chains, members need not match each other,
+  per member kinds.
 - Integration tests behind an `ffmpeg` availability check (skip with a message when ffmpeg is
   absent): generate short synthetic videos with ffmpeg's `testsrc2` and `mandelbrot` sources,
   then derive variants (re encode at lower resolution, add a 4 s black intro, trim 5 s from the
@@ -405,7 +413,7 @@ No UI changes. Constructor call sites updated only.
 
 The user's labelled footage is not available in the sandbox yet. Calibration is therefore not
 a gate for building the three layers. All layers ship with the provisional defaults named in this
-document (6 s window, 5 windows per anchor, low detail threshold 8.0, slider default 15, presets
+document (6 s window, 5 windows per anchor, low detail threshold 8.0, slider default 15 at the time, presets
 unchanged apart from window length), and calibration is a follow up step done with the user.
 
 Order of work:
@@ -417,12 +425,50 @@ Order of work:
 4. Calibration, when footage is available: the user runs `similario_cli diag` (Windows build of
    the fork, or footage copied into the sandbox) on the two known true duplicates and the known
    false positive pairs, before and after. Success: the true pair matches as SameContent or
-   Identical at the library default tolerance 0.30 with at least 60 % windows matching, and every
+   Identical at the library default tolerance with at least 60 % windows matching, and every
    known false pair reports no match with the same settings. `low_detail_threshold`, the default
    slider value, `window_secs` default, and the three presets are adjusted from the recorded
    distances. These are the only numbers expected to move.
 5. Timing: wall clock of a full Krokiet scan on the user's folder before and after, with the
    cache cleared. Target: not slower than before at equal window count.
+
+### 8.1 Calibration record (2026-10-31)
+
+Footage: 4 copies of a one hour concert (1080p, 720p, 480p, and 720p with the first 5 minutes
+cut) as the true set, and 31 episodes of a fan dubbed series (640x480 wmv, 7 to 10 minutes,
+shared credits screen at the end) as the false set, plus 13 synthetic variants of a 10 minute
+concert segment. Hashing all 36 real files took 14 s.
+
+Per window normalized Hamming distance (1000 bit hash):
+
+| Pair type | Distance |
+|---|---|
+| Same content, 1080p vs 480p, aligned windows | 0.002 to 0.08 |
+| Letterbox, heavy compression, 10 fps, brightness and contrast change | 0.024 to 0.074 |
+| Pillarbox, 100x50 px logo overlay | 0.103, 0.115 |
+| 10 % zoom crop | up to 0.197 |
+| Time shift of 0.25 s, 0.5 s, 1 s, 2 s | up to 0.15, 0.23, 0.35, 0.50 |
+| Mirrored copy | 0.50 (not detected) |
+| Unrelated windows (36710 pairs) | 0.1 % below 0.20, 1.4 % below 0.30, median 0.45 |
+| Closest unrelated windows | credits screens with the same layout, 0.095 to 0.17 |
+
+Results: at tolerance 0.15 the true set groups as Identical and the false set produces no
+group. At 0.20 one false pair survives (credits window plus one chance match out of three
+compared windows, strides 96 s vs 192 s), at 0.30 three false groups, at 0.375 (old slider
+default 15) nine. The following numbers moved:
+
+- Library default tolerance 0.30 -> 0.15; slider default 15 -> 6; presets NearIdentical 4,
+  Similar 10, Movies 6.
+- Full match needs at least three matched windows when three or more are compared.
+- Grouping changed from clique to star rule (section 5.5).
+- `low_detail_threshold` 8.0 and `window_secs` 6 stay: credits screens have detail 10 to 18,
+  legitimate dark concert footage 23 and up, so the threshold cannot separate them and the
+  tolerance does the work instead.
+
+Known limitation recorded here: the 3D DCT hash is sensitive to sub second time shifts, so a
+copy trimmed by a non multiple of the stride at both ends, or with a speed change, matches on
+neither anchor. The sub clip search only tries whole stride shifts. A multi offset hash per
+window would address this at roughly ten times the hash storage and compare cost.
 
 ## 9. Constraints
 
@@ -444,7 +490,9 @@ Order of work:
   compensated by a 6 s default window.
 - Low detail windows are excluded from evidence rather than down weighted.
 - A match needs at least two informative windows; the one window exception uses half tolerance.
-- Clique rule for joining a group instead of representative only.
+- Star rule for joining a group (candidate must match the representative). The first draft
+  chose a clique rule; calibration showed it drops legitimate variants (intro added vs end
+  trimmed) while the star rule still rejects daisy chains.
 - Per member match kinds instead of a single kind per group, with "Reference" for the
   representative row.
 - Sub clip detection stays best effort rather than being removed or made dense.
