@@ -6,6 +6,8 @@ pub mod traits;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_alignment;
 
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
@@ -199,7 +201,7 @@ pub struct SimilarVideosParameters {
     pub find_shifted_copies: bool,
     /// With `find_shifted_copies`, fingerprint files missing from the audio cache instead of skipping them.
     pub fingerprint_missing_audio: bool,
-    /// Minimum overlap, as a fraction of the shorter video, for a shifted copy match.
+    /// Minimum overlap, as a fraction of the longer video, for a shifted copy match.
     pub subclip_min_fraction: f64,
 }
 
