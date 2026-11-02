@@ -194,11 +194,12 @@ Kind, from the overlap of the two files' time spans at the refined offset (`cove
 overlap / duration of x):
 
 - `covered(a) >= 0.9` and `covered(b) >= 0.9`: `Identical` when score >= 0.97, else
-  `SameContent`. The user's pair 3 (3 s intro on one side, 1 s cut on the other) lands here.
+  `SameContent`. The user's pair 3 (3 s intro on one side, 1 s cut on the other) lands here, and
+  so does pair 1 (72 s of intro and outro on a 41 minute film: both covered above 0.9).
 - Otherwise, when the shorter file is contained in the longer one (`covered(shorter) >= 0.9`):
   `SubClip { offset_ms, clip_is }`, clip = shorter file, `offset_ms` = where the clip starts in
-  the source, clamped at 0. The user's pair 1 (intro and outro added) lands here with the
-  original as the clip.
+  the source, clamped at 0. A copy with long additions, more than a tenth of its length, lands
+  here with the original as the clip.
 - Otherwise (both files have material the other lacks, for example an intro added on one side
   and an ending cut on the other): `SameContent` when the overlap is at least
   `subclip_min_fraction` of the longer file, else no match. The alignment in the `PairMatch`
