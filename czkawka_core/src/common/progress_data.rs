@@ -212,7 +212,13 @@ impl ToolStage {
 
             Self::SimilarVideos(SimilarVideosMode::VisualHash, s) => match s {
                 SimilarVideosStage::HidingHardLinks => 1,
-                SimilarVideosStage::CalculatingHashes | SimilarVideosStage::ComparingShiftedCopies => 2,
+                // The fingerprint pass of the shifted copy search belongs to the hashing step, so the
+                // overall progress never walks backwards.
+                SimilarVideosStage::CalculatingHashes
+                | SimilarVideosStage::LoadingAudioCache(_)
+                | SimilarVideosStage::CalculatingAudioFingerprints
+                | SimilarVideosStage::SavingAudioCache
+                | SimilarVideosStage::ComparingShiftedCopies => 2,
                 SimilarVideosStage::CreatingThumbnails => 3,
                 _ => 0,
             },
@@ -447,6 +453,28 @@ mod tests {
         assert_eq!(ToolStage::SameMusic(SameMusicMode::AudioTags, SameMusicStage::ComparingTags).current_stage_idx(), 4);
         assert_eq!(ToolStage::SameMusic(SameMusicMode::AudioTags, SameMusicStage::ComparingTags).max_stage_idx(), 4);
         assert_eq!(ToolStage::SimilarImages(SimilarImagesStage::ComparingHashes).current_stage_idx(), 3);
+    }
+
+    #[test]
+    fn test_similar_videos_visual_audio_stages_share_hashing_index() {
+        let visual = |s| ToolStage::SimilarVideos(SimilarVideosMode::VisualHash, s).current_stage_idx();
+        let hashing = visual(SimilarVideosStage::CalculatingHashes);
+        assert_eq!(hashing, 2);
+        for stage in [
+            SimilarVideosStage::LoadingAudioCache(CacheLoadPhase::Loading),
+            SimilarVideosStage::LoadingAudioCache(CacheLoadPhase::FilteringOutdated),
+            SimilarVideosStage::CalculatingAudioFingerprints,
+            SimilarVideosStage::SavingAudioCache,
+            SimilarVideosStage::ComparingShiftedCopies,
+        ] {
+            assert_eq!(visual(stage), hashing, "{stage:?}");
+        }
+
+        let audio = |s| ToolStage::SimilarVideos(SimilarVideosMode::AudioContent, s).current_stage_idx();
+        assert_eq!(audio(SimilarVideosStage::LoadingAudioCache(CacheLoadPhase::Loading)), 2);
+        assert_eq!(audio(SimilarVideosStage::CalculatingAudioFingerprints), 3);
+        assert_eq!(audio(SimilarVideosStage::SavingAudioCache), 4);
+        assert_eq!(audio(SimilarVideosStage::ComparingAudioFingerprints), 5);
     }
 
     #[test]

@@ -148,10 +148,14 @@ impl SimilarVideos {
         if missing.is_empty() {
             return;
         }
-        self.common_data
-            .text_messages
-            .warnings
-            .push(flc!("core_video_no_audio_for_alignment", count = missing.len(), paths = missing.join(", ")));
+        let (count, paths) = (missing.len(), listed_paths(&missing));
+        // With fingerprinting on, a missing fingerprint means the file has no usable audio track
+        let warning = if self.params.fingerprint_missing_audio {
+            flc!("core_video_no_usable_audio_for_alignment", count = count, paths = paths)
+        } else {
+            flc!("core_video_no_audio_for_alignment", count = count, paths = paths)
+        };
+        self.common_data.text_messages.warnings.push(warning);
     }
 
     fn fingerprint_by_key(&self, key: &str) -> Option<&[u32]> {
@@ -198,4 +202,12 @@ fn audio_entry_for(entry: &VideosEntry) -> VideoAudioEntry {
         fingerprint: Vec::new(),
         audio_duration_seconds: 0,
     }
+}
+
+const MAX_LISTED_PATHS: usize = 5;
+
+/// The first [`MAX_LISTED_PATHS`] paths joined by ", ", followed by ", ..." when more were left out.
+pub(crate) fn listed_paths(paths: &[&str]) -> String {
+    let listed = paths.iter().take(MAX_LISTED_PATHS).copied().collect::<Vec<_>>().join(", ");
+    if paths.len() > MAX_LISTED_PATHS { format!("{listed}, ...") } else { listed }
 }

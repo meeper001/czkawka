@@ -32,7 +32,8 @@ Goals:
   SameContent, SubClip), provided both files have an audio track that matches.
 - A sub clip is found when the shorter file is at least the configured fraction of the longer
   one (default 40 %).
-- With the option off, scanning is byte for byte today's behaviour and cost.
+- With the option off, scanning is byte for byte today's behaviour and cost, apart from the
+  grouping fix described in 5.5.
 - Audio fingerprints already in czkawka's audio cache are reused; a library that has been
   scanned in audio mode pays nothing extra for fingerprinting.
 - A missed pair can be explained from `diag` output alone (segments, offset, consistency, window
@@ -236,8 +237,10 @@ the match graph (amended 2026-11-02): the unassigned file with the most unassign
 neighbours as members with their stored pair results, until no unassigned file has an unassigned
 neighbour. A file left over with an assigned neighbour is then tried once against the
 representative of its best scoring assigned neighbour's group with `compare_signatures`, because
-that pair was not computed. Members are listed by descending score. With the option off every computed pair gives the same answer
-as the re-check, so grouping is unchanged; with the option on a copy found only through
+that pair was not computed; the re-check applies only within the duration tolerance, since the
+standard rule compares windows by index. Members are listed by descending score. With the option
+off, grouping differs from the previous release only where the old pair order walk split a true
+group (the degree greedy cover merges those). With the option on a copy found only through
 alignment joins through its stored result instead of failing the standard re-check. `CompareConfig` gains `find_shifted_copies: bool` (false) and
 `subclip_min_fraction: f64` (0.40).
 
@@ -334,6 +337,13 @@ Synthetic suite (`cargo test -q -p similario_core --test synthetic_videos`): 11 
 finished in 124.58 s (wall 127.73 s).
 
 The user's calibration on the real shifted pairs (section 8, item 3) is still open.
+
+Estimated compare cost on the user's library: one `match_fingerprints` call for two one hour
+fingerprints measured 2.6 ms (section 5.1). A 3000 file library of 40 to 60 minute files has
+about 4.5 million candidate pairs within the 40 % sub clip fraction, which is about 3.2 core
+hours, about 24 minutes on 8 cores, on every scan with the option on, before any ffmpeg. Pair
+results are not cached between scans. The inverted index pre-filter from 5.1 is the next task if
+a real run confirms this estimate.
 
 ## 9. Constraints
 

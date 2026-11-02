@@ -75,6 +75,7 @@ core_video_height_exceeds_limit = Video height { $height } exceeds the limit of 
 core_failed_to_process_video = Failed to process video file { $file }: { $reason }
 core_video_all_windows_low_detail = Video "{ $path }" has no window with enough visual detail (black, faded or static footage) and cannot be matched
 core_video_no_audio_for_alignment = Shifted copy search skipped for { $count } videos without an audio fingerprint (enable "Fingerprint files missing from the audio cache" or run an audio mode scan first): { $paths }
+core_video_no_usable_audio_for_alignment = { $count } videos have no usable audio track and take part in the standard comparison only: { $paths }
 core_optimized_file_larger = Optimized file { $optimized } (size: { $new_size }) is not smaller than original { $original } (size: { $original_size })
 core_unknown_codec = Unknown codec: { $codec }
 core_invalid_video_optimizer_mode = Invalid video optimizer mode: '{ $mode }'. Allowed values: transcode, crop

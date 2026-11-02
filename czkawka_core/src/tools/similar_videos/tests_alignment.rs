@@ -9,6 +9,7 @@ use crate::common::config_cache_path::get_config_cache_path;
 use crate::common::ffmpeg_utils::check_if_ffprobe_ffmpeg_exists;
 use crate::common::tool_data::CommonData;
 use crate::common::traits::Search;
+use crate::tools::similar_videos::alignment::listed_paths;
 use crate::tools::similar_videos::tests::setup_cache_path;
 use crate::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
@@ -132,11 +133,49 @@ fn missing_fingerprints_are_warned_not_fatal() {
 
     let shifted = run_visual_scan(temp_dir.path(), make_params_shifted(true, false, DEFAULT_SUBCLIP_MIN_FRACTION), true);
     let warnings: Vec<String> = shifted.get_text_messages().warnings.iter().map(|w| strip_isolates(w)).collect();
-    assert!(warnings.iter().any(|w| w.contains("Shifted copy search skipped for 2 videos")), "{warnings:?}");
+    let warning = warnings
+        .iter()
+        .find(|w| w.contains("Shifted copy search skipped for 2 videos"))
+        .expect("missing fingerprint warning");
+    assert!(warning.contains("Fingerprint files missing from the audio cache"), "{warning}");
+    for name in ["a.mp4", "b.mp4"] {
+        assert!(warning.contains(temp_dir.path().join(name).to_string_lossy().as_ref()), "{warning}");
+    }
 
     let standard = run_visual_scan(temp_dir.path(), make_params_shifted(false, false, DEFAULT_SUBCLIP_MIN_FRACTION), false);
     assert_eq!(group_paths(&shifted), group_paths(&standard));
     assert_eq!(group_paths(&standard).len(), 1);
+}
+
+#[test]
+fn silent_clips_with_fingerprinting_on_are_warned_as_without_audio() {
+    if skip_without_ffmpeg("silent_clips_with_fingerprinting_on_are_warned_as_without_audio") {
+        return;
+    }
+    setup_cache_path();
+    let temp_dir = TempDir::new().unwrap();
+    render_silent_clips(temp_dir.path());
+
+    // Without the cache this scan writes no audio cache, which option_off_does_not_touch_audio_cache checks for
+    let shifted = run_visual_scan(temp_dir.path(), make_params_shifted(true, true, DEFAULT_SUBCLIP_MIN_FRACTION), false);
+    let warnings: Vec<String> = shifted.get_text_messages().warnings.iter().map(|w| strip_isolates(w)).collect();
+    let warning = warnings
+        .iter()
+        .find(|w| w.contains("2 videos have no usable audio track and take part in the standard comparison only"))
+        .expect("no usable audio warning");
+    for name in ["a.mp4", "b.mp4"] {
+        assert!(warning.contains(temp_dir.path().join(name).to_string_lossy().as_ref()), "{warning}");
+    }
+    assert!(warnings.iter().all(|w| !w.contains("Shifted copy search skipped")), "{warnings:?}");
+    assert_eq!(group_paths(&shifted).len(), 1);
+}
+
+#[test]
+fn listed_paths_are_capped_at_five() {
+    let paths = ["/1", "/2", "/3", "/4", "/5", "/6", "/7"];
+    assert_eq!(listed_paths(&paths[..2]), "/1, /2");
+    assert_eq!(listed_paths(&paths[..5]), "/1, /2, /3, /4, /5");
+    assert_eq!(listed_paths(&paths), "/1, /2, /3, /4, /5, ...");
 }
 
 #[test]

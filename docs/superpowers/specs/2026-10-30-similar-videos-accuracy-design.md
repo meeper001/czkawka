@@ -230,7 +230,9 @@ listed by descending score. Members do not have to match each other: a copy with
 and a copy with a trimmed end never align with each other but both match the original. Daisy
 chains are still rejected because a member never pulls in its own neighbours; only files that
 match the representative directly join. Walking pairs by score, as first specified, split true
-groups when two disjoint pairs of one content scored highest. The old `files` and group level `kind` fields are removed; the fork does not
+groups when two disjoint pairs of one content scored highest. Option off grouping therefore differs from
+the previous release only where the old pair order walk split a true group (the degree greedy
+cover merges those). The old `files` and group level `kind` fields are removed; the fork does not
 promise API compatibility with the crates.io release and czkawka is its only consumer.
 
 `SimilarityKind` keeps its four variants. `SubClip { offset_ms, clip_is }` is unchanged in
