@@ -219,16 +219,18 @@ pub struct SimilarMember {
 }
 ```
 
-Grouping rule: iterate pair matches sorted by descending score. A pair of two unassigned files
-starts a group; the representative is the file of the two with more pair matches overall (the
-hub that trimmed and extended copies all align with), then the longer one, then the first. A file joins an existing group only if it
-matches the representative (a star rule, computed with `compare_pair`, no score threshold beyond
-the pair rule itself). Members do not have to match each other: a copy with an added intro and a
-copy with a trimmed end never align with each other but both match the original. Daisy chains are
-still rejected because a candidate is only ever compared with the representative, never with
-another member. Its stored kind and score are
-those of its match to the representative. Pairs whose files are both already assigned are
-ignored, as today. The old `files` and group level `kind` fields are removed; the fork does not
+Grouping rule (order independent star cover, amended 2026-11-02): build the match graph of the
+computed pairs. Repeat until no unassigned file has an unassigned neighbour: the unassigned file
+with the most unassigned neighbours becomes a representative (ties go to the longer file, then the
+lower index) and all its unassigned neighbours become its members, each with the stored kind and
+score of its pair with the representative. Afterwards every unassigned file with an assigned
+neighbour is tried once against the representative of its best scoring assigned neighbour's group
+(with `compare_signatures`, since that pair was never computed) and joins on a match. Members are
+listed by descending score. Members do not have to match each other: a copy with an added intro
+and a copy with a trimmed end never align with each other but both match the original. Daisy
+chains are still rejected because a member never pulls in its own neighbours; only files that
+match the representative directly join. Walking pairs by score, as first specified, split true
+groups when two disjoint pairs of one content scored highest. The old `files` and group level `kind` fields are removed; the fork does not
 promise API compatibility with the crates.io release and czkawka is its only consumer.
 
 `SimilarityKind` keeps its four variants. `SubClip { offset_ms, clip_is }` is unchanged in

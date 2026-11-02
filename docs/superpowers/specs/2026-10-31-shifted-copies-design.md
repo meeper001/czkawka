@@ -230,9 +230,13 @@ pub fn compare_signatures_aligned(a, b, fp_a: Option<&[u32]>, fp_b: Option<&[u32
     -> Option<PairMatch>
 ```
 
-`find_similar(sigs, cfg)` stays. `cluster_into_groups` first looks a candidate's match to the
-representative up in the computed pair results and only falls back to `compare_signatures`
-when that pair was not computed. With the option off every computed pair gives the same answer
+`find_similar(sigs, cfg)` stays. `cluster_into_groups` is an order independent star cover of
+the match graph (amended 2026-11-02): the unassigned file with the most unassigned neighbours
+(ties: longer file, then lower index) becomes a representative and takes all its unassigned
+neighbours as members with their stored pair results, until no unassigned file has an unassigned
+neighbour. A file left over with an assigned neighbour is then tried once against the
+representative of its best scoring assigned neighbour's group with `compare_signatures`, because
+that pair was not computed. Members are listed by descending score. With the option off every computed pair gives the same answer
 as the re-check, so grouping is unchanged; with the option on a copy found only through
 alignment joins through its stored result instead of failing the standard re-check. `CompareConfig` gains `find_shifted_copies: bool` (false) and
 `subclip_min_fraction: f64` (0.40).
