@@ -353,6 +353,9 @@ fn translate_items(app: &MainWindow) {
     translation.set_searching_text(flk!("searching").into());
     translation.set_subsettings_videos_crop_detect_text(flk!("subsettings_videos_crop_detect").into());
     translation.set_subsettings_videos_exclude_weak_matches_text(flk!("subsettings_videos_exclude_weak_matches").into());
+    translation.set_subsettings_videos_find_shifted_copies_text(flk!("subsettings_videos_find_shifted_copies").into());
+    translation.set_subsettings_videos_fingerprint_missing_audio_text(flk!("subsettings_videos_fingerprint_missing_audio").into());
+    translation.set_subsettings_videos_subclip_min_fraction_text(flk!("subsettings_videos_subclip_min_fraction").into());
     translation.set_subsettings_videos_skip_forward_amount_text(flk!("subsettings_videos_skip_forward_amount").into());
     translation.set_subsettings_videos_vid_hash_duration_text(flk!("subsettings_videos_vid_hash_duration").into());
     translation.set_subsettings_videos_window_count_text(flk!("subsettings_videos_window_count").into());

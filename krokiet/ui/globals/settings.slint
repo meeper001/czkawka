@@ -108,6 +108,12 @@ export global Settings {
 
     in-out property <bool> similar_videos_crop_detect: true;
     in-out property <bool> similar_videos_exclude_weak_matches: false;
+    in-out property <bool> similar_videos_find_shifted_copies: false;
+    in-out property <bool> similar_videos_fingerprint_missing_audio: false;
+
+    in-out property <float> similar_videos_subclip_min_fraction: 0.4;
+    in-out property <float> similar_videos_subclip_min_fraction_max: 1;
+    in-out property <float> similar_videos_subclip_min_fraction_min: 0.1;
 
     in-out property <float> similar_videos_duration_tolerance_pct: 20;
     in-out property <float> similar_videos_duration_tolerance_pct_max: 100;

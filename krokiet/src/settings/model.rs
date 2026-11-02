@@ -10,7 +10,7 @@ use czkawka_core::tools::big_file::SearchMode;
 use czkawka_core::tools::similar_images::GeometricInvariance;
 use czkawka_core::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
-    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SKIP_FORWARD_AMOUNT, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_VID_HASH_DURATION,
+    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SKIP_FORWARD_AMOUNT, DEFAULT_SUBCLIP_MIN_FRACTION, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_VID_HASH_DURATION,
     DEFAULT_VIDEO_PERCENTAGE_FOR_THUMBNAIL, DEFAULT_VIDEO_TOLERANCE, DEFAULT_WINDOW_COUNT,
 };
 use czkawka_core::tools::temporary::DEFAULT_TEMP_EXTENSIONS_STR;
@@ -184,6 +184,12 @@ pub struct SettingsCustom {
     pub similar_videos_crop_detect: bool,
     #[serde(default)]
     pub similar_videos_exclude_weak_matches: bool,
+    #[serde(default)]
+    pub similar_videos_find_shifted_copies: bool,
+    #[serde(default)]
+    pub similar_videos_fingerprint_missing_audio: bool,
+    #[serde(default = "default_similar_videos_subclip_min_fraction")]
+    pub similar_videos_subclip_min_fraction: f32,
     #[serde(default = "default_similar_videos_window_count")]
     pub similar_videos_window_count: u32,
     #[serde(default)]
@@ -459,6 +465,9 @@ fn default_similar_videos_min_matching_windows() -> f32 {
 }
 fn default_similar_videos_subclip_min_match() -> f32 {
     DEFAULT_SUBCLIP_MIN_MATCH as f32
+}
+fn default_similar_videos_subclip_min_fraction() -> f32 {
+    DEFAULT_SUBCLIP_MIN_FRACTION as f32
 }
 fn default_similar_videos_audio_similarity_percent() -> f32 {
     DEFAULT_AUDIO_SIMILARITY_PERCENT as f32

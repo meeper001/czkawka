@@ -41,9 +41,9 @@ pub(crate) fn scan_similar_videos(a: Weak<MainWindow>, sd: ScanData) {
                 sd.custom_settings.similar_videos_audio_length_ratio as f64,
                 sd.custom_settings.similar_videos_audio_min_duration_seconds,
                 sd.custom_settings.similar_videos_exclude_weak_matches,
-                similar_videos::DEFAULT_FIND_SHIFTED_COPIES,
-                similar_videos::DEFAULT_FINGERPRINT_MISSING_AUDIO,
-                similar_videos::DEFAULT_SUBCLIP_MIN_FRACTION,
+                sd.custom_settings.similar_videos_find_shifted_copies,
+                sd.custom_settings.similar_videos_fingerprint_missing_audio,
+                sd.custom_settings.similar_videos_subclip_min_fraction as f64,
             );
             // Audio fingerprint mode does not classify matches, so every entry has no kind
             let show_match_kind = !sd.custom_settings.similar_videos_audio_check_content;

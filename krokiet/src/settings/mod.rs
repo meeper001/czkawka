@@ -10,8 +10,8 @@ use czkawka_core::common::basic_gui_cli::CliResult;
 use czkawka_core::common::config_cache_path::get_config_cache_path;
 use czkawka_core::common::{get_all_available_threads, set_number_of_threads};
 use czkawka_core::tools::similar_videos::{
-    ALLOWED_AUDIO_LENGTH_RATIO, ALLOWED_AUDIO_SIMILARITY_PERCENT, ALLOWED_DURATION_TOLERANCE_PCT, ALLOWED_MATCH_FRACTION, ALLOWED_SKIP_FORWARD_AMOUNT, ALLOWED_VID_HASH_DURATION,
-    ALLOWED_WINDOW_COUNT,
+    ALLOWED_AUDIO_LENGTH_RATIO, ALLOWED_AUDIO_SIMILARITY_PERCENT, ALLOWED_DURATION_TOLERANCE_PCT, ALLOWED_MATCH_FRACTION, ALLOWED_SKIP_FORWARD_AMOUNT,
+    ALLOWED_SUBCLIP_MIN_FRACTION, ALLOWED_VID_HASH_DURATION, ALLOWED_WINDOW_COUNT,
 };
 use log::{debug, error, info};
 use serde::{Deserialize, Serialize};
@@ -489,6 +489,15 @@ pub(crate) fn set_settings_to_gui(app: &MainWindow, custom_settings: &SettingsCu
 
     settings.set_similar_videos_crop_detect(custom_settings.similar_videos_crop_detect);
     settings.set_similar_videos_exclude_weak_matches(custom_settings.similar_videos_exclude_weak_matches);
+    settings.set_similar_videos_find_shifted_copies(custom_settings.similar_videos_find_shifted_copies);
+    settings.set_similar_videos_fingerprint_missing_audio(custom_settings.similar_videos_fingerprint_missing_audio);
+    settings.set_similar_videos_subclip_min_fraction_min(*ALLOWED_SUBCLIP_MIN_FRACTION.start() as f32);
+    settings.set_similar_videos_subclip_min_fraction_max(*ALLOWED_SUBCLIP_MIN_FRACTION.end() as f32);
+    settings.set_similar_videos_subclip_min_fraction(
+        custom_settings
+            .similar_videos_subclip_min_fraction
+            .clamp(*ALLOWED_SUBCLIP_MIN_FRACTION.start() as f32, *ALLOWED_SUBCLIP_MIN_FRACTION.end() as f32),
+    );
     settings.set_similar_videos_window_count(
         custom_settings
             .similar_videos_window_count
@@ -722,6 +731,9 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
     let similar_videos_sub_similarity = settings.get_similar_videos_sub_current_similarity().round() as i32;
     let similar_videos_crop_detect = settings.get_similar_videos_crop_detect();
     let similar_videos_exclude_weak_matches = settings.get_similar_videos_exclude_weak_matches();
+    let similar_videos_find_shifted_copies = settings.get_similar_videos_find_shifted_copies();
+    let similar_videos_fingerprint_missing_audio = settings.get_similar_videos_fingerprint_missing_audio();
+    let similar_videos_subclip_min_fraction = settings.get_similar_videos_subclip_min_fraction();
     let similar_videos_window_count = settings.get_similar_videos_window_count() as u32;
     let similar_videos_visual_preset_index = settings.get_similar_videos_visual_preset_index();
     let similar_videos_duration_tolerance_pct = settings.get_similar_videos_duration_tolerance_pct();
@@ -910,6 +922,9 @@ pub(crate) fn collect_settings(app: &MainWindow) -> SettingsCustom {
         similar_videos_vid_hash_duration,
         similar_videos_crop_detect,
         similar_videos_exclude_weak_matches,
+        similar_videos_find_shifted_copies,
+        similar_videos_fingerprint_missing_audio,
+        similar_videos_subclip_min_fraction,
         similar_videos_window_count,
         similar_videos_visual_preset_index,
         similar_videos_duration_tolerance_pct,
