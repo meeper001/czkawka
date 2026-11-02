@@ -317,6 +317,24 @@ as last time.
 3. Calibration on the user's shifted pairs plus unrelated pairs via diag, thresholds adjusted,
    recorded in 8.1.
 
+### 8.1 Measurements
+
+Wall times of `czkawka_cli video -d <folder>` (release build, `date` based timing, warm = second run).
+Option on is `--find-shifted-copies --fingerprint-missing-audio`.
+
+| Folder | Option off, first run (s) | Option off, warm (s) | Option on, first run (s) | Option on, warm (s) |
+| --- | --- | --- | --- | --- |
+| calib (19 clips) | 5.21 | 0.28 | 20.98 | 3.75 |
+| calib_audio (3 clips) | 0.23 | 0.23 | 3.72 | 3.69 |
+
+Grouping with the option on in `calib_audio`: one group, `v_trim_both3_audio.mp4` is Identical to the
+reference `base_audio.mp4`.
+
+Synthetic suite (`cargo test -q -p similario_core --test synthetic_videos`): 11 passed, 0 failed,
+finished in 124.58 s (wall 127.73 s).
+
+The user's calibration on the real shifted pairs (section 8, item 3) is still open.
+
 ## 9. Constraints
 
 As in the previous design: repo rules (`[AI] ` commits, plain dashes, fmt nightly then stable,
