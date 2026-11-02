@@ -13,8 +13,8 @@ use czkawka_core::tools::same_music::MusicSimilarity;
 use czkawka_core::tools::similar_images::GeometricInvariance;
 use czkawka_core::tools::similar_videos::{
     DEFAULT_AUDIO_LENGTH_RATIO, DEFAULT_AUDIO_MAXIMUM_DIFFERENCE, DEFAULT_AUDIO_MIN_DURATION_SECONDS, DEFAULT_AUDIO_SIMILARITY_PERCENT, DEFAULT_CROP_DETECT,
-    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SKIP_FORWARD_AMOUNT, DEFAULT_SUBCLIP_MIN_MATCH, DEFAULT_THUMBNAIL_GRID_TILES_PER_SIDE,
-    DEFAULT_VID_HASH_DURATION, DEFAULT_VIDEO_PERCENTAGE_FOR_THUMBNAIL, DEFAULT_VIDEO_TOLERANCE, DEFAULT_WINDOW_COUNT,
+    DEFAULT_DURATION_TOLERANCE_PCT, DEFAULT_MIN_MATCHING_WINDOWS, DEFAULT_SKIP_FORWARD_AMOUNT, DEFAULT_SUBCLIP_MIN_FRACTION, DEFAULT_SUBCLIP_MIN_MATCH,
+    DEFAULT_THUMBNAIL_GRID_TILES_PER_SIDE, DEFAULT_VID_HASH_DURATION, DEFAULT_VIDEO_PERCENTAGE_FOR_THUMBNAIL, DEFAULT_VIDEO_TOLERANCE, DEFAULT_WINDOW_COUNT,
 };
 use czkawka_core::tools::video_optimizer::{NoiseReductionMethod, VideoCodec};
 use log::error;
@@ -23,8 +23,8 @@ use crate::parsers::{
     parse_audio_length_ratio, parse_audio_maximum_difference, parse_audio_similarity_percent, parse_broken_files, parse_checking_method_duplicate,
     parse_checking_method_same_music, parse_crop_mechanism, parse_delete_method, parse_duration_tolerance_pct, parse_geometric_invariance, parse_hash_type, parse_image_hash_size,
     parse_match_fraction, parse_max_samples, parse_maximal_file_size, parse_maximum_difference, parse_min_crop_size, parse_minimal_file_size, parse_minimum_segment_duration,
-    parse_music_duplicate_type, parse_noise_reduction, parse_scan_duration, parse_similar_hash_algorithm, parse_similar_image_filter, parse_skip_forward_amount, parse_tolerance,
-    parse_video_codec, parse_window_count,
+    parse_music_duplicate_type, parse_noise_reduction, parse_scan_duration, parse_similar_hash_algorithm, parse_similar_image_filter, parse_skip_forward_amount,
+    parse_subclip_min_fraction, parse_tolerance, parse_video_codec, parse_window_count,
 };
 
 #[cfg(not(feature = "no_colors"))]
@@ -632,6 +632,26 @@ pub struct SimilarVideosArgs {
         long_help = "Drop group members that only match as 'similar' (weak evidence). Groups left with fewer than two files are removed. In reference folder mode, members that only match the reference file weakly are dropped."
     )]
     pub exclude_weak_matches: bool,
+    #[clap(
+        long,
+        help = "Find copies shifted in time and sub clips by aligning audio fingerprints, then verifying visually (needs audio fingerprints; reuses the audio mode cache)",
+        long_help = "Find copies shifted in time and sub clips by aligning audio fingerprints, then verifying visually. Needs audio fingerprints and reuses the audio mode cache."
+    )]
+    pub find_shifted_copies: bool,
+    #[clap(
+        long,
+        help = "Fingerprint videos missing from the audio cache (reads whole files, slow)",
+        long_help = "Fingerprint videos missing from the audio cache. This reads whole files and is slow."
+    )]
+    pub fingerprint_missing_audio: bool,
+    #[clap(
+        long,
+        default_value_t = DEFAULT_SUBCLIP_MIN_FRACTION,
+        value_parser = parse_subclip_min_fraction,
+        help = "Shortest sub clip to look for as a fraction of the longer file (0.1-1.0)",
+        long_help = "Shortest sub clip to look for as a fraction of the longer file (allowed values 0.1-1.0). Used only with --find-shifted-copies."
+    )]
+    pub subclip_min_fraction: f64,
 }
 
 #[derive(Debug, clap::Args)]

@@ -232,6 +232,9 @@ Toggle at the top: **Compare by audio fingerprint** - switches between visual an
 - Quick preset: Custom / Near-identical / Similar / Movies (long skip). Non-custom presets set the sliders below automatically.
 - When Custom: Max difference (0-20, default 6), Skip duration [s], Video hash duration, Window count (default 5), Duration tolerance [%] (default 20), Min matching windows (default 60%), Subclip min match
 - Letterbox crop detect (Custom only)
+- Find shifted copies and sub clips: aligns audio fingerprints to find copies shifted in time and clips cut from longer videos, then verifies them visually; reuses the audio mode cache
+- Fingerprint videos missing from the audio cache (shown when shifted copies is on): reads whole files, slow
+- Shortest sub clip (shown when shifted copies is on): shortest clip to look for as a percentage of the longer file (10-100%)
 - Ignore videos with same size
 - Ignore videos with same resolution
 

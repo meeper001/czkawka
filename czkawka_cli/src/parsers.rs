@@ -5,8 +5,8 @@ use czkawka_core::tools::broken_files::CheckedTypes;
 use czkawka_core::tools::same_music::MusicSimilarity;
 use czkawka_core::tools::similar_images::GeometricInvariance;
 use czkawka_core::tools::similar_videos::{
-    ALLOWED_AUDIO_LENGTH_RATIO, ALLOWED_AUDIO_SIMILARITY_PERCENT, ALLOWED_DURATION_TOLERANCE_PCT, ALLOWED_MATCH_FRACTION, ALLOWED_SKIP_FORWARD_AMOUNT, ALLOWED_VID_HASH_DURATION,
-    ALLOWED_WINDOW_COUNT,
+    ALLOWED_AUDIO_LENGTH_RATIO, ALLOWED_AUDIO_SIMILARITY_PERCENT, ALLOWED_DURATION_TOLERANCE_PCT, ALLOWED_MATCH_FRACTION, ALLOWED_SKIP_FORWARD_AMOUNT,
+    ALLOWED_SUBCLIP_MIN_FRACTION, ALLOWED_VID_HASH_DURATION, ALLOWED_WINDOW_COUNT,
 };
 use czkawka_core::tools::video_optimizer::{NoiseReductionMethod, VideoCodec};
 
@@ -115,6 +115,15 @@ pub(crate) fn parse_match_fraction(src: &str) -> Result<f64, String> {
         Ok(v)
     } else {
         Err(format!("Match fraction must be in range {ALLOWED_MATCH_FRACTION:?}"))
+    }
+}
+
+pub(crate) fn parse_subclip_min_fraction(src: &str) -> Result<f64, String> {
+    let v = parse_f64_finite(src)?;
+    if ALLOWED_SUBCLIP_MIN_FRACTION.contains(&v) {
+        Ok(v)
+    } else {
+        Err(format!("Sub clip minimum fraction must be in range {ALLOWED_SUBCLIP_MIN_FRACTION:?}"))
     }
 }
 

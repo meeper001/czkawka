@@ -347,6 +347,9 @@ czkawka_cli video -d <dirs> [options]
 | `--duration-tolerance-pct` | (default) | Max % duration difference for two videos to be compared |
 | `--min-matching-windows` | (default) | Min fraction of matching windows to call videos similar |
 | `--subclip-min-match` | (default) | Fraction for subclip detection (a clip inside a longer video) |
+| `--find-shifted-copies` | false | Find copies shifted in time and sub clips by aligning audio fingerprints, then verifying visually (reuses the audio mode cache) |
+| `--fingerprint-missing-audio` | false | With `--find-shifted-copies`, fingerprint videos missing from the audio cache (reads whole files, slow) |
+| `--subclip-min-fraction` | 0.4 | Shortest sub clip to look for as a fraction of the longer file (0.1-1.0) |
 | `--check-audio-content` | false | Also compare audio fingerprints (very slow, opt-in) |
 | `--generate-thumbnails` | false | Pre-populate thumbnail cache for GUI |
 | `-J` / `--ignore-same-size` | false | Ignore groups with same file size |
