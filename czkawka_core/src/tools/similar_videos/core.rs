@@ -10,15 +10,14 @@ use log::debug;
 use rayon::prelude::*;
 use rusty_chromaprint::{Configuration, match_fingerprints};
 use similario_core::SignatureConfig;
-use similario_core::compare::{CompareConfig, SimilarGroup, find_similar};
+use similario_core::compare::{CompareConfig, SimilarGroup};
 use similario_core::visual::{DEFAULT_LOW_DETAIL_THRESHOLD, FfmpegTimeout, VideoSignature};
 
-use crate::common::audio_fingerprint::calc_fingerprint_and_duration;
 use crate::common::cache::{CACHE_VERSION, CACHE_VIDEO_VERSION, load_and_split_cache_generalized_by_path, save_and_connect_cache_generalized_by_path};
 use crate::common::config_cache_path::get_config_cache_path;
 use crate::common::dir_traversal::{DirTraversalBuilder, DirTraversalResult, inode, take_1_per_inode};
 use crate::common::model::{ToolType, WorkContinueStatus};
-use crate::common::progress_data::{CacheLoadPhase, ProgressData, SimilarVideosMode, SimilarVideosStage, ToolStage};
+use crate::common::progress_data::{ProgressData, SimilarVideosMode, SimilarVideosStage, ToolStage};
 use crate::common::progress_stop_handler::{check_if_stop_received, prepare_thread_handler_common};
 use crate::common::tool_data::{CommonData, CommonToolData};
 use crate::common::video_utils::{VIDEO_THUMBNAILS_SUBFOLDER, VideoMetadata, generate_thumbnail};
@@ -42,7 +41,7 @@ impl SimilarVideos {
         }
     }
 
-    fn signature_config(&self) -> SignatureConfig {
+    pub(crate) fn signature_config(&self) -> SignatureConfig {
         SignatureConfig {
             skip_secs: f64::from(self.params.skip_forward_amount),
             max_windows_per_anchor: self.params.window_count as usize,
@@ -54,7 +53,7 @@ impl SimilarVideos {
         }
     }
 
-    fn compare_config(&self) -> CompareConfig {
+    pub(crate) fn compare_config(&self) -> CompareConfig {
         // Map czkawka tolerance (0..=20) to similario_core tolerance (0.0..=0.5).
         // Tolerance 0 -> very strict; 20 -> very loose.
         let tolerance = (self.params.tolerance as f32) / 40.0;
@@ -63,6 +62,8 @@ impl SimilarVideos {
             duration_tolerance_pct: self.params.duration_tolerance_pct,
             min_matching_windows: self.params.min_matching_windows as f32,
             subclip_min_match: self.params.subclip_min_match as f32,
+            find_shifted_copies: self.params.find_shifted_copies,
+            subclip_min_fraction: self.params.subclip_min_fraction,
             ..CompareConfig::default()
         }
     }
@@ -220,13 +221,19 @@ impl SimilarVideos {
             return WorkContinueStatus::Stop;
         }
 
-        self.match_groups_of_videos(&signatures, &hashmap_with_file_entries);
+        if self.params.find_shifted_copies
+            && !self.params.check_audio_content
+            && self.load_fingerprints_for_alignment(&hashmap_with_file_entries, stop_flag, progress_sender) == WorkContinueStatus::Stop
+        {
+            return WorkContinueStatus::Stop;
+        }
+        self.match_groups_of_videos(&signatures, &hashmap_with_file_entries, stop_flag, progress_sender);
 
         if self.create_thumbnails(progress_sender, stop_flag) == WorkContinueStatus::Stop {
             return WorkContinueStatus::Stop;
         }
 
-        self.remove_from_reference_folders();
+        self.remove_from_reference_folders(stop_flag);
 
         if self.common_data.use_reference_folders {
             for (_fe, vector) in &self.similar_referenced_vectors {
@@ -242,6 +249,7 @@ impl SimilarVideos {
 
         // Clean unused data
         self.videos_to_check = Default::default();
+        self.audio_to_check = Default::default();
 
         WorkContinueStatus::Continue
     }
@@ -340,9 +348,14 @@ impl SimilarVideos {
     }
 
     #[fun_time(message = "match_groups_of_videos", level = "debug")]
-    fn match_groups_of_videos(&mut self, signatures: &[VideoSignature], hashmap_with_file_entries: &IndexMap<String, VideosEntry>) {
-        let cmp_config = self.compare_config();
-        let groups = find_similar(signatures, &cmp_config);
+    fn match_groups_of_videos(
+        &mut self,
+        signatures: &[VideoSignature],
+        hashmap_with_file_entries: &IndexMap<String, VideosEntry>,
+        stop_flag: &Arc<AtomicBool>,
+        progress_sender: Option<&Sender<ProgressData>>,
+    ) {
+        let groups = self.find_groups(signatures, stop_flag, progress_sender);
 
         let exclude_same_size = self.get_params().exclude_videos_with_same_size;
         let exclude_same_resolution = self.get_params().exclude_videos_with_same_resolution;
@@ -382,12 +395,13 @@ impl SimilarVideos {
     }
 
     #[fun_time(message = "remove_from_reference_folders", level = "debug")]
-    fn remove_from_reference_folders(&mut self) {
+    fn remove_from_reference_folders(&mut self, stop_flag: &Arc<AtomicBool>) {
         if self.common_data.use_reference_folders {
             let mut groups = self.common_data.directories.filter_reference_folders(mem::take(&mut self.similar_vectors));
             // Audio entries carry no signature, so kinds only exist in visual mode
             if !self.params.check_audio_content {
-                assign_reference_kinds(&mut groups, &self.compare_config());
+                let fingerprints = self.take_alignment_fingerprints();
+                assign_reference_kinds(&mut groups, &self.compare_config(), &self.signature_config(), &fingerprints, stop_flag);
                 if self.params.exclude_weak_matches {
                     groups = drop_weak_reference_members(groups);
                 }
@@ -397,84 +411,7 @@ impl SimilarVideos {
     }
     #[fun_time(message = "calculate_audio_fingerprints", level = "debug")]
     pub(crate) fn calculate_audio_fingerprints(&mut self, stop_flag: &Arc<AtomicBool>, progress_sender: Option<&Sender<ProgressData>>) -> WorkContinueStatus {
-        if self.audio_to_check.is_empty() {
-            return WorkContinueStatus::Continue;
-        }
-
-        let mode = if self.params.check_audio_content {
-            SimilarVideosMode::AudioContent
-        } else {
-            SimilarVideosMode::VisualHash
-        };
-        let progress_handler = prepare_thread_handler_common(
-            progress_sender,
-            ToolStage::SimilarVideos(mode, SimilarVideosStage::LoadingAudioCache(CacheLoadPhase::Loading)),
-            0,
-            0,
-        );
-
-        let (loaded_hash_map, records_already_cached, non_cached_files_to_check) =
-            load_and_split_cache_generalized_by_path(&get_similar_videos_audio_cache_file(), mem::take(&mut self.audio_to_check), self);
-
-        progress_handler.join_thread();
-        if check_if_stop_received(stop_flag) {
-            return WorkContinueStatus::Stop;
-        }
-
-        let progress_handler = prepare_thread_handler_common(
-            progress_sender,
-            ToolStage::SimilarVideos(mode, SimilarVideosStage::CalculatingAudioFingerprints),
-            non_cached_files_to_check.len(),
-            non_cached_files_to_check.values().map(|e| e.size).sum::<u64>(),
-        );
-        let configuration = &self.audio_config;
-
-        let non_cached_vec: Vec<_> = non_cached_files_to_check.into_iter().collect();
-        let mut vec_audio_entries: Vec<VideoAudioEntry> = non_cached_vec
-            .into_par_iter()
-            .with_max_len(2)
-            .map(|(path, mut audio_entry)| {
-                if check_if_stop_received(stop_flag) {
-                    return None;
-                }
-
-                let size = audio_entry.size;
-                let res = run_with_long_operation_warnings("similar_videos_audio_fingerprint", &path, || calc_fingerprint_and_duration(&path, configuration, stop_flag));
-                progress_handler.increase_size(size);
-                progress_handler.increase_items(1);
-
-                match res {
-                    Err(_e) => {
-                        // error!("Can't calculate audio fingerprint: {}", e);
-                        Some(None)
-                    }
-                    Ok(None) => None,
-                    Ok(Some((fingerprint, duration_seconds))) => {
-                        audio_entry.fingerprint = fingerprint;
-                        audio_entry.audio_duration_seconds = duration_seconds;
-                        Some(Some(audio_entry))
-                    }
-                }
-            })
-            .while_some()
-            .flatten()
-            .collect();
-
-        progress_handler.join_thread();
-
-        let progress_handler = prepare_thread_handler_common(progress_sender, ToolStage::SimilarVideos(mode, SimilarVideosStage::SavingAudioCache), 0, 0);
-
-        vec_audio_entries.extend(records_already_cached.into_values());
-
-        save_and_connect_cache_generalized_by_path(&get_similar_videos_audio_cache_file(), &vec_audio_entries, loaded_hash_map, self);
-
-        self.audio_to_check = vec_audio_entries.into_iter().map(|e| (e.path.to_string_lossy().to_string(), e)).collect();
-
-        progress_handler.join_thread();
-        if check_if_stop_received(stop_flag) {
-            return WorkContinueStatus::Stop;
-        }
-        WorkContinueStatus::Continue
+        self.fill_audio_fingerprints(true, stop_flag, progress_sender)
     }
 
     #[fun_time(message = "compare_audio_fingerprints", level = "debug")]
@@ -585,7 +522,7 @@ impl SimilarVideos {
 
         self.similar_vectors = similar_vectors;
 
-        self.remove_from_reference_folders();
+        self.remove_from_reference_folders(stop_flag);
 
         if self.common_data.use_reference_folders {
             for (_fe, vector) in &self.similar_referenced_vectors {

@@ -1,7 +1,11 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
 use rayon::prelude::*;
-use similario_core::compare::CompareConfig;
-use similario_core::compare_signatures;
+use similario_core::compare::{CompareConfig, PairMatch};
 use similario_core::visual::VideoSignature;
+use similario_core::{SignatureConfig, compare_signatures, compare_signatures_aligned};
 
 use crate::tools::similar_videos::{VideoMatchKind, VideosEntry};
 
@@ -35,15 +39,37 @@ pub(crate) fn drop_weak_reference_members(groups: Vec<(VideosEntry, Vec<VideosEn
 
 /// The reference file is generally not similario's representative, so kinds are recomputed against it.
 /// Members without a direct match (joined through the group) or without a signature are `Similar`.
-pub(crate) fn assign_reference_kinds(groups: &mut [(VideosEntry, Vec<VideosEntry>)], cfg: &CompareConfig) {
+/// With `cfg.find_shifted_copies` the aligned compare is used, with fingerprints looked up by path string.
+pub(crate) fn assign_reference_kinds(
+    groups: &mut [(VideosEntry, Vec<VideosEntry>)],
+    cfg: &CompareConfig,
+    sig_cfg: &SignatureConfig,
+    fingerprints: &HashMap<String, Vec<u32>>,
+    stop_flag: &Arc<AtomicBool>,
+) {
     groups.par_iter_mut().for_each(|(header, members)| {
         header.match_kind = None;
         for member in members.iter_mut() {
             let direct = match (&member.signature, &header.signature) {
-                (Some(member_sig), Some(header_sig)) => compare_signatures(member_sig, header_sig, cfg),
+                (Some(member_sig), Some(header_sig)) => direct_match(member_sig, header_sig, cfg, sig_cfg, fingerprints, stop_flag),
                 _ => None,
             };
             member.match_kind = Some(direct.map_or(VideoMatchKind::Similar, |m| VideoMatchKind::from(&m.kind)));
         }
     });
+}
+
+fn direct_match(
+    member: &VideoSignature,
+    header: &VideoSignature,
+    cfg: &CompareConfig,
+    sig_cfg: &SignatureConfig,
+    fingerprints: &HashMap<String, Vec<u32>>,
+    stop_flag: &Arc<AtomicBool>,
+) -> Option<PairMatch> {
+    if !cfg.find_shifted_copies {
+        return compare_signatures(member, header, cfg);
+    }
+    let fingerprint_of = |sig: &VideoSignature| fingerprints.get(sig.path.to_string_lossy().as_ref()).map(Vec::as_slice);
+    compare_signatures_aligned(member, header, fingerprint_of(member), fingerprint_of(header), cfg, sig_cfg, stop_flag)
 }

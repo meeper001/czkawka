@@ -397,6 +397,9 @@ fn similar_videos(similar_videos: SimilarVideosArgs, stop_flag: &Arc<AtomicBool>
         audio_length_ratio,
         audio_min_duration_seconds,
         exclude_weak_matches,
+        czkawka_core::tools::similar_videos::DEFAULT_FIND_SHIFTED_COPIES,
+        czkawka_core::tools::similar_videos::DEFAULT_FINGERPRINT_MISSING_AUDIO,
+        czkawka_core::tools::similar_videos::DEFAULT_SUBCLIP_MIN_FRACTION,
     );
     let mut tool = SimilarVideos::new(params);
 

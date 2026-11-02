@@ -667,6 +667,9 @@ fn similar_video_search(
                 czkawka_core::tools::similar_videos::DEFAULT_AUDIO_LENGTH_RATIO,
                 czkawka_core::tools::similar_videos::DEFAULT_AUDIO_MIN_DURATION_SECONDS,
                 false, // exclude_weak_matches - not implemented in gtk gui
+                czkawka_core::tools::similar_videos::DEFAULT_FIND_SHIFTED_COPIES,
+                czkawka_core::tools::similar_videos::DEFAULT_FINGERPRINT_MISSING_AUDIO,
+                czkawka_core::tools::similar_videos::DEFAULT_SUBCLIP_MIN_FRACTION,
             );
             let mut tool = SimilarVideos::new(params);
 

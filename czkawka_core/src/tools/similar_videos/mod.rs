@@ -1,3 +1,4 @@
+pub(crate) mod alignment;
 pub mod core;
 pub(crate) mod match_kinds;
 pub(crate) mod properties;
@@ -43,6 +44,11 @@ pub const DEFAULT_MIN_MATCHING_WINDOWS: f64 = 0.6;
 pub const DEFAULT_SUBCLIP_MIN_MATCH: f64 = 0.5;
 
 pub const DEFAULT_EXCLUDE_WEAK_MATCHES: bool = false;
+
+pub const DEFAULT_FIND_SHIFTED_COPIES: bool = false;
+pub const DEFAULT_FINGERPRINT_MISSING_AUDIO: bool = false;
+pub const ALLOWED_SUBCLIP_MIN_FRACTION: RangeInclusive<f64> = 0.1..=1.0;
+pub const DEFAULT_SUBCLIP_MIN_FRACTION: f64 = 0.4;
 
 pub const DEFAULT_VIDEO_PERCENTAGE_FOR_THUMBNAIL: u8 = 10;
 pub const DEFAULT_THUMBNAIL_GRID_TILES_PER_SIDE: u8 = 2;
@@ -188,6 +194,13 @@ pub struct SimilarVideosParameters {
     pub audio_length_ratio: f64,
     pub audio_min_duration_seconds: u32,
     pub exclude_weak_matches: bool,
+
+    /// Visual mode only: also match copies shifted in time, using audio fingerprints from the audio cache.
+    pub find_shifted_copies: bool,
+    /// With `find_shifted_copies`, fingerprint files missing from the audio cache instead of skipping them.
+    pub fingerprint_missing_audio: bool,
+    /// Minimum overlap, as a fraction of the shorter video, for a shifted copy match.
+    pub subclip_min_fraction: f64,
 }
 
 impl SimilarVideosParameters {
@@ -212,6 +225,9 @@ impl SimilarVideosParameters {
         audio_length_ratio: f64,
         audio_min_duration_seconds: u32,
         exclude_weak_matches: bool,
+        find_shifted_copies: bool,
+        fingerprint_missing_audio: bool,
+        subclip_min_fraction: f64,
     ) -> Self {
         assert!((0..=MAX_TOLERANCE).contains(&tolerance));
         assert!(ALLOWED_SKIP_FORWARD_AMOUNT.contains(&skip_forward_amount));
@@ -222,6 +238,7 @@ impl SimilarVideosParameters {
         assert!(ALLOWED_MATCH_FRACTION.contains(&subclip_min_match));
         assert!(ALLOWED_AUDIO_SIMILARITY_PERCENT.contains(&audio_similarity_percent));
         assert!(ALLOWED_AUDIO_LENGTH_RATIO.contains(&audio_length_ratio));
+        assert!(ALLOWED_SUBCLIP_MIN_FRACTION.contains(&subclip_min_fraction));
         Self {
             tolerance,
             exclude_videos_with_same_size,
@@ -243,6 +260,9 @@ impl SimilarVideosParameters {
             audio_length_ratio,
             audio_min_duration_seconds,
             exclude_weak_matches,
+            find_shifted_copies,
+            fingerprint_missing_audio,
+            subclip_min_fraction,
         }
     }
 }

@@ -61,6 +61,7 @@ pub enum SimilarVideosStage {
     SavingAudioCache,
     ComparingAudioFingerprints,
     CreatingAudioThumbnails,
+    ComparingShiftedCopies,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -211,7 +212,7 @@ impl ToolStage {
 
             Self::SimilarVideos(SimilarVideosMode::VisualHash, s) => match s {
                 SimilarVideosStage::HidingHardLinks => 1,
-                SimilarVideosStage::CalculatingHashes => 2,
+                SimilarVideosStage::CalculatingHashes | SimilarVideosStage::ComparingShiftedCopies => 2,
                 SimilarVideosStage::CreatingThumbnails => 3,
                 _ => 0,
             },
@@ -397,7 +398,8 @@ impl ProgressData {
             ToolStage::SameMusic(_, SameMusicStage::CalculatingFingerprints) | ToolStage::SimilarVideos(_, SimilarVideosStage::CalculatingAudioFingerprints) => {
                 flc!("stage_checked_content", items_stats = items_stats, size_stats = size_stats)
             }
-            ToolStage::SameMusic(_, SameMusicStage::ComparingFingerprints) | ToolStage::SimilarVideos(_, SimilarVideosStage::ComparingAudioFingerprints) => {
+            ToolStage::SameMusic(_, SameMusicStage::ComparingFingerprints)
+            | ToolStage::SimilarVideos(_, SimilarVideosStage::ComparingAudioFingerprints | SimilarVideosStage::ComparingShiftedCopies) => {
                 flc!("stage_compared_content", items_stats = items_stats)
             }
             ToolStage::SimilarImages(SimilarImagesStage::CalculatingHashes) => flc!("stage_hashed_images", items_stats = items_stats, size_stats = size_stats),
