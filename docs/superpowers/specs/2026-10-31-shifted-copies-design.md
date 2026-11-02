@@ -1,6 +1,6 @@
 # Shifted Copies - Design (level 1: audio aligned, visually verified)
 
-Status: draft v3 after builder check, awaiting user approval (2026-10-31).
+Status: approved by the user on 2026-11-02 (draft v3 after two builder checks).
 Builds on `2026-10-30-similar-videos-accuracy-design.md` (window grid, pair rule, star grouping,
 calibration record in its section 8.1). Section 12 records the deferred level 2.
 
