@@ -216,25 +216,25 @@ impl SimilarVideos {
             }
         }
 
-        // Break if stop was clicked after saving to cache
-        if check_if_stop_received(stop_flag) {
-            return WorkContinueStatus::Stop;
-        }
-
-        if self.params.find_shifted_copies
-            && !self.params.check_audio_content
-            && self.load_fingerprints_for_alignment(&hashmap_with_file_entries, stop_flag, progress_sender) == WorkContinueStatus::Stop
-        {
-            return WorkContinueStatus::Stop;
+        // A stop is picked up below: alignment is then skipped and groups come from the standard comparison
+        if self.params.find_shifted_copies && !self.params.check_audio_content && !check_if_stop_received(stop_flag) {
+            self.load_fingerprints_for_alignment(&hashmap_with_file_entries, stop_flag, progress_sender);
         }
         self.match_groups_of_videos(&signatures, &hashmap_with_file_entries, stop_flag, progress_sender);
 
-        if self.create_thumbnails(progress_sender, stop_flag) == WorkContinueStatus::Stop {
-            return WorkContinueStatus::Stop;
-        }
+        // Comparing is fast, so groups are built from already hashed files even after stop; only thumbnails are skipped
+        let stopped = check_if_stop_received(stop_flag) || self.create_thumbnails(progress_sender, stop_flag) == WorkContinueStatus::Stop;
 
         self.remove_from_reference_folders(stop_flag);
+        self.count_groups();
 
+        self.videos_to_check = Default::default();
+        self.audio_to_check = Default::default();
+
+        if stopped { WorkContinueStatus::Stop } else { WorkContinueStatus::Continue }
+    }
+
+    fn count_groups(&mut self) {
         if self.common_data.use_reference_folders {
             for (_fe, vector) in &self.similar_referenced_vectors {
                 self.information.number_of_duplicates += vector.len();
@@ -246,12 +246,6 @@ impl SimilarVideos {
                 self.information.number_of_groups += 1;
             }
         }
-
-        // Clean unused data
-        self.videos_to_check = Default::default();
-        self.audio_to_check = Default::default();
-
-        WorkContinueStatus::Continue
     }
 
     #[fun_time(message = "create_thumbnails", level = "debug")]
@@ -523,18 +517,7 @@ impl SimilarVideos {
         self.similar_vectors = similar_vectors;
 
         self.remove_from_reference_folders(stop_flag);
-
-        if self.common_data.use_reference_folders {
-            for (_fe, vector) in &self.similar_referenced_vectors {
-                self.information.number_of_duplicates += vector.len();
-                self.information.number_of_groups += 1;
-            }
-        } else {
-            for vector in &self.similar_vectors {
-                self.information.number_of_duplicates += vector.len() - 1;
-                self.information.number_of_groups += 1;
-            }
-        }
+        self.count_groups();
 
         WorkContinueStatus::Continue
     }

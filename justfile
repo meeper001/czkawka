@@ -16,6 +16,18 @@ build_all: && fix
     cargo clippy
     cargo test
 
+# needs: xvfb, imagemagick, mesa-vulkan-drivers (wgpu on software Vulkan); starts krokiet on a virtual display (see e2e/)
+[group('test')]
+e2e *args:
+    cargo build --profile fast_release --bin krokiet --no-default-features --features "winit_femtovg,winit_software,femtovg_wgpu,vello"
+    cd e2e && cargo run --release -- ../target/fast_release/krokiet {{args}}
+
+# Screenshots of every screen of Krokiet in the dark and the light theme, saved to tmp/screens (needs xvfb, xdotool, imagemagick)
+[group('test')]
+screens:
+    cargo build -p krokiet
+    bash misc/screens.sh
+
 [group('test')]
 itests:
     [ ! -f TestFiles.zip ] && wget https://github.com/qarmin/czkawka/releases/download/6.0.0/TestFiles.zip || true
@@ -33,6 +45,27 @@ run +args:
 [group('run')]
 runr +args:
     cargo run --profile fast_release --bin {{args}}
+
+[group('run')]
+runk_vello *args:
+    cargo run --bin krokiet --no-default-features --features vello -- {{args}}
+
+[group('run')]
+runk_software *args:
+    cargo run --bin krokiet --no-default-features --features winit_software -- {{args}}
+
+[group('run')]
+runk_femtovg_o *args:
+    cargo run --bin krokiet --no-default-features --features winit_femtovg -- {{args}}
+
+[group('run')]
+runk_femtovg_wgpu *args:
+    cargo run --bin krokiet --no-default-features --features femtovg_wgpu -- {{args}}
+
+# needs: slint-viewer (see `doctor`/`setup`); previews the Krokiet UI without compiling any Rust, reloads on file change
+[group('run')]
+runm *args:
+    slint-viewer --style fluent-dark --auto-reload krokiet/ui/main_window.slint {{args}}
 
 [group('run')]
 runc +args:
@@ -112,6 +145,7 @@ doctor:
 
     echo ""
     echo "Optional tools (only needed for specific recipes):"
+    info "slint-viewer (runm)"            slint-viewer --version
     info "nightly: rust-src (runs)"             bash -c "rustup component list --toolchain nightly --installed | grep -q rust-src"
     info "nightly: llvm-tools-preview (runs)"   bash -c "rustup component list --toolchain nightly --installed | grep -q llvm-tools"
     info "llvm-symbolizer (runs)"               bash -c "command -v llvm-symbolizer"
@@ -128,9 +162,33 @@ doctor:
     info "measureme (profiling/timings)"        bash -c "command -v summarize"
     info "ollama (translate deps)"              ollama --version
     info "wget (itests/prepare_binaries)"       wget --version
-    info "adb (android)"                        adb --version
-    info "gradle (android)"                     gradle --version
-    info "keytool (gen_keystores)"              bash -c "command -v keytool"
+
+    echo ""
+    echo "Android (just android / androidr / android_build*):"
+    warn() {
+        local name="$1" hint="$2"; shift 2
+        if "$@" >/dev/null 2>&1; then
+            printf "  [OK]      %s\n" "$name"
+        else
+            printf "  [MISSING] %s  ->  %s\n" "$name" "$hint"
+            android_missing=$((android_missing + 1))
+        fi
+    }
+    android_missing=0
+    warn "cargo-apk"                  "cargo install cargo-apk --locked (or just setup_android)"  cargo apk --help
+    warn "rust target aarch64-linux-android" "rustup target add aarch64-linux-android"    bash -c "rustup target list --installed | grep -qx aarch64-linux-android"
+    warn "java (JDK 17)"              "sudo apt install openjdk-17-jdk"                    bash -c "command -v java"
+    warn "keytool (gen_keystores)"    "comes with the JDK"                                 bash -c "command -v keytool"
+    warn "ANDROID_HOME is a directory" "export ANDROID_HOME=\$HOME/android-sdk, see cedinia/TMP_INSTALL.md" bash -c '[ -d "$ANDROID_HOME" ]'
+    warn "ANDROID_NDK_HOME is a directory" "export ANDROID_NDK_HOME=\$ANDROID_HOME/ndk/27.2.12479018" bash -c '[ -d "$ANDROID_NDK_HOME" ]'
+    warn "SDK platform + build-tools" "sdkmanager \"platforms;android-35\" \"build-tools;35.0.0\"" bash -c '[ -d "$ANDROID_HOME/platforms" ] && [ -d "$ANDROID_HOME/build-tools" ]'
+    warn "adb (install/run)"          "sdkmanager platform-tools, add it to PATH"          adb --version
+    warn "keystore_pass file"         "echo -n 123456 > keystore_pass (git-ignored)"       test -f keystore_pass
+    warn "keystores in cedinia/android/keystore" "just gen_keystores"                      bash -c "test -f cedinia/android/keystore/debug.keystore && test -f cedinia/android/keystore/release.keystore"
+    info "gradle (only for the AAB flow)" gradle --version
+    if [ "$android_missing" -gt 0 ]; then
+        echo "  $android_missing Android requirement(s) missing - Android recipes will fail (see cedinia/TMP_INSTALL.md)."
+    fi
 
     echo ""
     if [ "$fail" -eq 0 ]; then
@@ -150,6 +208,7 @@ setup: setup_sanitizer setup_verify_tools
     command -v cargo-upgrade >/dev/null 2>&1 || cargo install cargo-edit --locked
     command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
     command -v samply >/dev/null 2>&1 || cargo install samply --locked
+    command -v slint-viewer >/dev/null 2>&1 || cargo install slint-viewer --locked
 
     echo "System packages not installed here (no sudo) - install manually if missing:"
     command -v valgrind  >/dev/null 2>&1 || echo "  sudo apt install valgrind"
@@ -160,7 +219,53 @@ setup: setup_sanitizer setup_verify_tools
     command -v wget      >/dev/null 2>&1 || echo "  sudo apt install wget"
     command -v ollama    >/dev/null 2>&1 || echo "  curl -fsSL https://ollama.com/install.sh | sh"
 
-    echo "Done - run 'just doctor' to verify."
+    echo "Done - run 'just doctor' to verify. Non-standard extras: 'just setup_android' (or 'just setup_all' for everything)."
+
+# standard setup plus every optional, non-standard environment below
+[group('setup')]
+setup_all: setup setup_android
+
+# Android build env: cargo-apk, Rust target, SDK/NDK in $ANDROID_HOME, keystores; needs a JDK (sudo), ~2 GB download, accepts SDK licences, prints shell exports
+[group('setup')]
+setup_android:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    SDK="${ANDROID_HOME:-$HOME/android-sdk}"
+    NDK_VERSION="27.2.12479018"
+    CMDLINE_TOOLS_ZIP="commandlinetools-linux-11076708_latest.zip"
+
+    cargo apk --help >/dev/null 2>&1 || cargo install cargo-apk --locked
+    rustup target add aarch64-linux-android
+
+    if ! command -v java >/dev/null 2>&1 || ! command -v keytool >/dev/null 2>&1; then
+        echo "JDK missing (needed by sdkmanager and keytool) - install it and re-run:  sudo apt install openjdk-17-jdk"
+        exit 1
+    fi
+    command -v unzip >/dev/null 2>&1 || { echo "unzip missing - sudo apt install unzip"; exit 1; }
+
+    if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+        tmp=$(mktemp -d)
+        curl -fL -o "$tmp/tools.zip" "https://dl.google.com/android/repository/$CMDLINE_TOOLS_ZIP"
+        mkdir -p "$SDK/cmdline-tools"
+        unzip -q "$tmp/tools.zip" -d "$tmp"
+        rm -rf "$SDK/cmdline-tools/latest"
+        mv "$tmp/cmdline-tools" "$SDK/cmdline-tools/latest"
+        rm -rf "$tmp"
+    fi
+
+    SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+    yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
+    "$SDKMANAGER" --sdk_root="$SDK" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION"
+
+    [ -f keystore_pass ] || printf '123456' > keystore_pass
+    just gen_keystores
+
+    echo ""
+    echo "Add to ~/.bashrc (or ~/.zshrc), reload the shell, then run 'just doctor':"
+    echo "  export JAVA_HOME=\"$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")\""
+    echo "  export ANDROID_HOME=\"$SDK\""
+    echo "  export ANDROID_NDK_HOME=\"$SDK/ndk/$NDK_VERSION\""
+    echo "  export PATH=\"\$PATH:$SDK/platform-tools:$SDK/cmdline-tools/latest/bin\""
 
 [group('setup')]
 setup_sanitizer:
@@ -184,10 +289,10 @@ bench:
 bench_clean:
     rm -rf target/criterion
 
-# Bumps version requirements in Cargo.toml, including incompatible ones (needs cargo-edit, see `doctor`)
+# Bumps only incompatible (major) version requirements in Cargo.toml, compatible ones are left to `cargo update` (needs cargo-edit, see `doctor`)
 [group('install')]
 upgrade:
-    cargo upgrade -i
+    cargo upgrade --compatible ignore --incompatible allow
     cargo update
 
 [group('fix')]
