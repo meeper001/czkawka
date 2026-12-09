@@ -56,10 +56,10 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 
 tempfile = "3.27"
 
-# Video Duplicates - fork with anchored windows and per member match kinds.
-# Path dependency while the fork is unpublished; switch to the git revision once pushed,
+# Video Duplicates - fork with anchored windows and per member match kinds, pinned to a revision.
+# For local work on the fork enable the commented patch block in the workspace Cargo.toml,
 # see docs/superpowers/specs/2026-10-30-similar-videos-accuracy-design.md section 6.1.
-similario_core = { path = "../../similario/similario_core" }
+similario_core = { git = "https://github.com/meeper001/similario", rev = "c216e930be510af0905f10df1f70ebd333f60bca" }
 filetime = "0.2.29"
 
 # For extracting video properties using ffprobe CLI

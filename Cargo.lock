@@ -7160,6 +7160,7 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 [[package]]
 name = "similario_core"
 version = "0.3.0"
+source = "git+https://github.com/meeper001/similario?rev=c216e930be510af0905f10df1f70ebd333f60bca#c216e930be510af0905f10df1f70ebd333f60bca"
 dependencies = [
  "bincode 1.3.3",
  "bitvec",

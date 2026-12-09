@@ -27,6 +27,10 @@ resolver = "3"
 #slint = { git = "https://github.com/slint-ui/slint.git" }
 #slint-build = { git = "https://github.com/slint-ui/slint.git" }
 
+# Side by side checkout of the similario fork for local development
+#[patch."https://github.com/meeper001/similario"]
+#similario_core = { path = "../similario/similario_core" }
+
 [profile.release]
 # panic = "unwind" in opposite to "abort", allows to catch panic!()
 # Since Czkawka parse different types of files with few libraries, it is possible
